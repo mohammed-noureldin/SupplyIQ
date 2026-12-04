@@ -46,6 +46,15 @@ bld/
 [Oo]ut/
 [Ll]og/
 [Ll]ogs/
+# Visual Studio & .NET
+.vs/
+bin/
+obj/
+*.user
+
+# React / Node
+node_modules/
+dist/
 
 # Build results on 'Bin' directories
 **/[Bb]in/*
