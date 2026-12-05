@@ -21,12 +21,13 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         // NOTE: Table name ("AspNetUsers") and Primary Key (Id) are already configured
         // automatically by IdentityDbContext in base.OnModelCreating(modelBuilder).
 
-        // Required employee display name; capped at 150 chars instead of NVARCHAR(MAX)
+        // Required employee display name; capped at 100 chars per contract
         builder.Property(u => u.FullName)
             .IsRequired()
-            .HasMaxLength(150);
+            .HasMaxLength(100);
 
-        // Tighten Identity's default nullable Email column so every employee account requires an email
+        // Intentionally retained at ASP.NET Core Identity's standard 256-char length (over the PDF's 150)
+        // to stay aligned with Identity's built-in Email, NormalizedEmail, and UserName columns.
         builder.Property(u => u.Email)
             .IsRequired()
             .HasMaxLength(256);

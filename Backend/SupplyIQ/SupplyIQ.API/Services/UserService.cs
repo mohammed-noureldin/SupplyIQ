@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SupplyIQ.API.Common;
 using SupplyIQ.API.Constants;
@@ -117,6 +118,13 @@ public class UserService : IUserService
             };
 
             return ServiceResult<UserResponseDto>.Success(response, statusCode: 201);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            await transaction.RollbackAsync();
+            return ServiceResult<UserResponseDto>.Failure(
+                "An account with this email already exists.",
+                statusCode: 409);
         }
         catch
         {

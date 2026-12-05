@@ -8,7 +8,7 @@ namespace SupplyIQ.API.DTOs.Users;
 /// </summary>
 public class CreateUserDto
 {
-    [Required, MaxLength(150)]
+    [Required, MaxLength(100)]
     public string FullName { get; set; } = string.Empty;
 
     [Required, EmailAddress, MaxLength(256)]

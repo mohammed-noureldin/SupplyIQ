@@ -60,9 +60,9 @@ public class Product : ITenantEntity
 
     /// <summary>
     /// Minimum total stock threshold that triggers low-stock alerts and reorder recommendations.
-    /// Protected by a SQL CHECK constraint ensuring ReorderLevel is greater than or equal to 0.
+    /// Protected by a SQL CHECK constraint ensuring MinStockLevel is greater than or equal to 0.
     /// </summary>
-    public int ReorderLevel { get; set; }
+    public int MinStockLevel { get; set; }
 
     /// <summary>
     /// Soft-delete flag. Set to false to discontinue a product without breaking

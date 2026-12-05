@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -10,6 +11,7 @@ using SupplyIQ.API.Constants;
 using SupplyIQ.API.Data;
 using SupplyIQ.API.DTOs.Auth;
 using SupplyIQ.API.Entities;
+using SupplyIQ.API.Entities.Enums;
 using SupplyIQ.API.Settings;
 
 namespace SupplyIQ.API.Services;
@@ -71,7 +73,7 @@ public class AuthService : IAuthService
             {
                 Name = companyName,
                 Email = companyEmail,
-                IsActive = true,
+                Status = CompanyStatus.Active,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -114,6 +116,13 @@ public class AuthService : IAuthService
 
             var response = GenerateAuthResponse(managerUser, company.Name, new[] { AppRoles.Manager });
             return ServiceResult<AuthResponseDto>.Success(response, statusCode: 201);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            await transaction.RollbackAsync();
+            return ServiceResult<AuthResponseDto>.Failure(
+                "An account with this email already exists.",
+                statusCode: 409);
         }
         catch
         {
@@ -162,7 +171,7 @@ public class AuthService : IAuthService
                 statusCode: 403);
         }
 
-        if (user.Company is null || !user.Company.IsActive)
+        if (user.Company is null || user.Company.Status != CompanyStatus.Active)
         {
             return ServiceResult<AuthResponseDto>.Failure(
                 "This company account is currently inactive.",

@@ -1,11 +1,16 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using SupplyIQ.API.Data;
 using SupplyIQ.API.Entities;
+using SupplyIQ.API.Entities.Enums;
 using SupplyIQ.API.Services;
 using SupplyIQ.API.Settings;
 
@@ -16,6 +21,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantProvider, TenantProvider>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IStockService, StockService>();
 
 // 2. Database Context (EF Core + SQL Server)
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -72,6 +78,44 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Key)),
         ClockSkew = TimeSpan.Zero
     };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var userIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+            var companyIdClaim = context.Principal?.FindFirst("CompanyId")?.Value;
+
+            if (!int.TryParse(userIdClaim, out var userId) || !int.TryParse(companyIdClaim, out var companyId))
+            {
+                context.Fail("Invalid token claims.");
+                return;
+            }
+
+            // CRITICAL: Do NOT resolve the scoped AppDbContext here.
+            // HttpContext.User is assigned AFTER OnTokenValidated completes, so resolving the
+            // scoped AppDbContext here would lock _tenantFilterId = 0 for the entire request.
+            // Adds 1 lightweight indexed query per authenticated request; can be cached
+            // for 30-60s via IMemoryCache later if traffic grows.
+            var dbOptions = context.HttpContext.RequestServices
+                .GetRequiredService<DbContextOptions<AppDbContext>>();
+            await using var db = new AppDbContext(dbOptions);
+
+            var isActive = await db.Users
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .AnyAsync(u => u.Id == userId
+                            && u.CompanyId == companyId
+                            && u.IsActive
+                            && u.Company.Status == CompanyStatus.Active);
+
+            if (!isActive)
+            {
+                context.Fail("User account or company is no longer active.");
+            }
+        }
+    };
 });
 
 builder.Services.AddAuthorization();
@@ -116,9 +160,30 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod());
 });
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("auth", httpContext =>
+    {
+        // NOTE: Behind a reverse proxy or Docker in production, configure UseForwardedHeaders()
+        // so clients do not all share the proxy's single RemoteIpAddress.
+        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: clientIp,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 15,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+});
+
 var app = builder.Build();
 
-// 6. Middleware Pipeline (UseCors before UseHttpsRedirection; UseAuthentication before UseAuthorization)
+// 6. Middleware Pipeline (UseCors before UseRateLimiter & UseHttpsRedirection; UseAuthentication before UseAuthorization)
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -145,6 +210,7 @@ else
 }
 
 app.UseCors("front");
+app.UseRateLimiter();
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
@@ -154,5 +220,10 @@ app.MapControllers();
 
 // Seed fixed roles on startup before accepting requests
 await DbSeeder.SeedRolesAsync(app.Services);
+
+if (app.Environment.IsDevelopment())
+{
+    await DbSeeder.SeedDemoDataAsync(app.Services);
+}
 
 app.Run();

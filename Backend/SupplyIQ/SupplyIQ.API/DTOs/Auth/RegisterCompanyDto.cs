@@ -7,13 +7,13 @@ namespace SupplyIQ.API.DTOs.Auth;
 /// </summary>
 public class RegisterCompanyDto
 {
-    [Required, MaxLength(150)]
+    [Required, MaxLength(100)]
     public string CompanyName { get; set; } = string.Empty;
 
-    [Required, EmailAddress, MaxLength(256)]
+    [Required, EmailAddress, MaxLength(150)]
     public string CompanyEmail { get; set; } = string.Empty;
 
-    [Required, MaxLength(150)]
+    [Required, MaxLength(100)]
     public string FullName { get; set; } = string.Empty;
 
     [Required, EmailAddress, MaxLength(256)]

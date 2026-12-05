@@ -32,14 +32,15 @@ namespace SupplyIQ.API.Migrations
                 {
                     CompanyId = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
-                    Name = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    Email = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
-                    IsActive = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
+                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Email = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    Status = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false, defaultValue: "Active"),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Companies", x => x.CompanyId);
+                    table.CheckConstraint("CK_Companies_Status_Valid", "[Status] IN ('Active', 'Suspended')");
                 });
 
             migrationBuilder.CreateTable(
@@ -70,7 +71,7 @@ namespace SupplyIQ.API.Migrations
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     CompanyId = table.Column<int>(type: "int", nullable: false),
-                    FullName = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
+                    FullName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()"),
                     UserName = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
@@ -129,8 +130,8 @@ namespace SupplyIQ.API.Migrations
                     WarehouseId = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     CompanyId = table.Column<int>(type: "int", nullable: false),
-                    Name = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
-                    Location = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
+                    Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Location = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: true),
                     IsActive = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()")
                 },
@@ -239,20 +240,20 @@ namespace SupplyIQ.API.Migrations
                     CompanyId = table.Column<int>(type: "int", nullable: false),
                     CategoryId = table.Column<int>(type: "int", nullable: false),
                     Code = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
-                    Barcode = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    Barcode = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    Name = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
                     Description = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
-                    Unit = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false, defaultValue: "Piece"),
+                    Unit = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false, defaultValue: "Piece"),
                     Price = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    ReorderLevel = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    MinStockLevel = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     IsActive = table.Column<bool>(type: "bit", nullable: false, defaultValue: true),
                     CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Products", x => x.ProductId);
+                    table.CheckConstraint("CK_Products_MinStockLevel_NonNegative", "[MinStockLevel] >= 0");
                     table.CheckConstraint("CK_Products_Price_NonNegative", "[Price] >= 0");
-                    table.CheckConstraint("CK_Products_ReorderLevel_NonNegative", "[ReorderLevel] >= 0");
                     table.ForeignKey(
                         name: "FK_Products_Categories_CategoryId",
                         column: x => x.CategoryId,
@@ -276,14 +277,14 @@ namespace SupplyIQ.API.Migrations
                     CompanyId = table.Column<int>(type: "int", nullable: false),
                     ProductId = table.Column<int>(type: "int", nullable: false),
                     WarehouseId = table.Column<int>(type: "int", nullable: false),
-                    Quantity = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
-                    UpdatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()"),
+                    QuantityOnHand = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
+                    LastUpdated = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()"),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_StockBalances", x => x.StockBalanceId);
-                    table.CheckConstraint("CK_StockBalances_Quantity_NonNegative", "[Quantity] >= 0");
+                    table.CheckConstraint("CK_StockBalances_QuantityOnHand_NonNegative", "[QuantityOnHand] >= 0");
                     table.ForeignKey(
                         name: "FK_StockBalances_Companies_CompanyId",
                         column: x => x.CompanyId,
@@ -308,7 +309,7 @@ namespace SupplyIQ.API.Migrations
                 name: "StockMovements",
                 columns: table => new
                 {
-                    StockMovementId = table.Column<int>(type: "int", nullable: false)
+                    MovementId = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     CompanyId = table.Column<int>(type: "int", nullable: false),
                     ProductId = table.Column<int>(type: "int", nullable: false),
@@ -316,14 +317,13 @@ namespace SupplyIQ.API.Migrations
                     Quantity = table.Column<int>(type: "int", nullable: false),
                     FromWarehouseId = table.Column<int>(type: "int", nullable: true),
                     ToWarehouseId = table.Column<int>(type: "int", nullable: true),
-                    Reference = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    Notes = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    Reason = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
                     CreatedByUserId = table.Column<int>(type: "int", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()")
+                    MovementDate = table.Column<DateTime>(type: "datetime2", nullable: false, defaultValueSql: "GETUTCDATE()")
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_StockMovements", x => x.StockMovementId);
+                    table.PrimaryKey("PK_StockMovements", x => x.MovementId);
                     table.CheckConstraint("CK_StockMovements_MovementType_Valid", "[MovementType] IN ('IN', 'OUT', 'TRANSFER')");
                     table.CheckConstraint("CK_StockMovements_Quantity_Positive", "[Quantity] > 0");
                     table.CheckConstraint("CK_StockMovements_Warehouses_ByType", "([MovementType] = 'IN' AND [FromWarehouseId] IS NULL AND [ToWarehouseId] IS NOT NULL) OR ([MovementType] = 'OUT' AND [FromWarehouseId] IS NOT NULL AND [ToWarehouseId] IS NULL) OR ([MovementType] = 'TRANSFER' AND [FromWarehouseId] IS NOT NULL AND [ToWarehouseId] IS NOT NULL AND [FromWarehouseId] <> [ToWarehouseId])");
@@ -451,14 +451,14 @@ namespace SupplyIQ.API.Migrations
                 column: "WarehouseId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_StockMovements_CompanyId_CreatedAt",
+                name: "IX_StockMovements_CompanyId_MovementDate",
                 table: "StockMovements",
-                columns: new[] { "CompanyId", "CreatedAt" });
+                columns: new[] { "CompanyId", "MovementDate" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_StockMovements_CompanyId_ProductId_MovementType_CreatedAt",
+                name: "IX_StockMovements_CompanyId_ProductId_MovementType_MovementDate",
                 table: "StockMovements",
-                columns: new[] { "CompanyId", "ProductId", "MovementType", "CreatedAt" });
+                columns: new[] { "CompanyId", "ProductId", "MovementType", "MovementDate" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_StockMovements_CreatedByUserId",

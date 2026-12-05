@@ -39,8 +39,8 @@ public class StockMovementConfiguration : IEntityTypeConfiguration<StockMovement
                 "OR ([MovementType] = 'TRANSFER' AND [FromWarehouseId] IS NOT NULL AND [ToWarehouseId] IS NOT NULL AND [FromWarehouseId] <> [ToWarehouseId])");
         });
 
-        // Define StockMovementId as the Primary Key (INT IDENTITY(1,1))
-        builder.HasKey(m => m.StockMovementId);
+        // Define MovementId as the Primary Key (INT IDENTITY(1,1))
+        builder.HasKey(m => m.MovementId);
 
         // Store C# MovementType enum as readable SQL strings ("IN", "OUT", "TRANSFER") instead of 0/1/2.
         // HasMaxLength(20) maps to NVARCHAR(20) instead of NVARCHAR(MAX) so MovementType can be indexed.
@@ -49,25 +49,21 @@ public class StockMovementConfiguration : IEntityTypeConfiguration<StockMovement
             .HasConversion<string>()
             .HasMaxLength(20);
 
-        // Optional external document code (e.g., "GR-104", "PO-2026-08"); omits .IsRequired() for NULL support
-        builder.Property(m => m.Reference)
-            .HasMaxLength(100);
-
         // Optional human-readable reason or warehouse memo; omits .IsRequired() for NULL support
-        builder.Property(m => m.Notes)
-            .HasMaxLength(500);
+        builder.Property(m => m.Reason)
+            .HasMaxLength(200);
 
-        // SQL-level UTC timestamp default matching all other audit/creation timestamps
-        builder.Property(m => m.CreatedAt)
+        // SQL-level UTC timestamp default for movement audit timestamps
+        builder.Property(m => m.MovementDate)
             .HasDefaultValueSql("GETUTCDATE()");
 
         // Performance index #1 (non-unique): accelerates paginated audit log views and date-range reports
-        // scoped by CompanyId (Global Query Filter) and sorted by CreatedAt.
-        builder.HasIndex(m => new { m.CompanyId, m.CreatedAt });
+        // scoped by CompanyId (Global Query Filter) and sorted by MovementDate.
+        builder.HasIndex(m => new { m.CompanyId, m.MovementDate });
 
         // Performance index #2 (non-unique): accelerates product movement history and Team 2's
         // 30-day average daily OUT consumption calculation without scanning the entire ledger.
-        builder.HasIndex(m => new { m.CompanyId, m.ProductId, m.MovementType, m.CreatedAt });
+        builder.HasIndex(m => new { m.CompanyId, m.ProductId, m.MovementType, m.MovementDate });
 
         // FK #1: 1 Company -> Many StockMovements (unidirectional, Restrict)
         builder.HasOne(m => m.Company)

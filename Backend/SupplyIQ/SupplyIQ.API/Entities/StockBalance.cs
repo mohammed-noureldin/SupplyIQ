@@ -32,15 +32,15 @@ public class StockBalance : ITenantEntity
 
     /// <summary>
     /// Live quantity currently available on the shelf in this warehouse.
-    /// Protected by a SQL CHECK constraint ensuring Quantity is greater than or equal to 0.
+    /// Protected by a SQL CHECK constraint ensuring QuantityOnHand is greater than or equal to 0.
     /// </summary>
-    public int Quantity { get; set; }
+    public int QuantityOnHand { get; set; }
 
     /// <summary>
     /// UTC timestamp of the last time this stock quantity changed.
     /// Updated by StockService on every IN, OUT, or TRANSFER affecting this row.
     /// </summary>
-    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
 
     /// <summary>
     /// Optimistic concurrency token managed automatically by SQL Server (ROWVERSION).

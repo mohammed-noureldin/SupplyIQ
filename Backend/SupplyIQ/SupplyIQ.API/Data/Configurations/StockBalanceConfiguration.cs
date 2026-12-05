@@ -19,22 +19,22 @@ public class StockBalanceConfiguration : IEntityTypeConfiguration<StockBalance>
     public void Configure(EntityTypeBuilder<StockBalance> builder)
     {
         // Map explicitly to "StockBalances" and attach a database-level CHECK constraint
-        // so inventory quantity can never drop below zero even from a bug or direct SQL edit.
+        // so inventory quantity on hand can never drop below zero even from a bug or direct SQL edit.
         builder.ToTable("StockBalances", t =>
         {
-            t.HasCheckConstraint("CK_StockBalances_Quantity_NonNegative", "[Quantity] >= 0");
+            t.HasCheckConstraint("CK_StockBalances_QuantityOnHand_NonNegative", "[QuantityOnHand] >= 0");
         });
 
         // Define StockBalanceId as the surrogate Primary Key (INT IDENTITY(1,1))
         builder.HasKey(sb => sb.StockBalanceId);
 
         // SQL-level default of 0 so newly inserted rows always start at a valid non-negative count
-        builder.Property(sb => sb.Quantity)
+        builder.Property(sb => sb.QuantityOnHand)
             .HasDefaultValue(0);
 
         // SQL-level UTC timestamp default for when the row is first created;
-        // StockService updates UpdatedAt = DateTime.UtcNow on every subsequent movement.
-        builder.Property(sb => sb.UpdatedAt)
+        // StockService updates LastUpdated = DateTime.UtcNow on every subsequent movement.
+        builder.Property(sb => sb.LastUpdated)
             .HasDefaultValueSql("GETUTCDATE()");
 
         // Configures SQL Server ROWVERSION optimistic concurrency:

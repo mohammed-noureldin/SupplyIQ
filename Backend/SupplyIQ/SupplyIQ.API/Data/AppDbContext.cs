@@ -113,23 +113,51 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
     }
 
     /// <summary>
-    /// Intercepts asynchronous saves to automatically stamp CompanyId onto any newly added
-    /// ITenantEntity whose CompanyId was left at 0 during an authenticated request.
-    /// Acts as a defense-in-depth safeguard alongside explicit service logic.
+    /// Intercepts synchronous saves to enforce strict multi-tenant CompanyId isolation
+    /// before writing changes to SQL Server.
     /// </summary>
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        if (_currentCompanyId.HasValue)
+        EnforceTenantIsolation();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    /// <summary>
+    /// Intercepts asynchronous saves to enforce strict multi-tenant CompanyId isolation
+    /// before writing changes to SQL Server.
+    /// </summary>
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        EnforceTenantIsolation();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Validates and stamps ITenantEntity rows on insert and blocks cross-tenant CompanyId reassignment on update.
+    /// </summary>
+    private void EnforceTenantIsolation()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantEntity>())
         {
-            foreach (var entry in ChangeTracker.Entries<ITenantEntity>())
+            if (entry.State == EntityState.Added && _currentCompanyId.HasValue)
             {
-                if (entry.State == EntityState.Added && entry.Entity.CompanyId == 0)
+                if (entry.Entity.CompanyId != 0 && entry.Entity.CompanyId != _currentCompanyId.Value)
                 {
-                    entry.Entity.CompanyId = _currentCompanyId.Value;
+                    throw new UnauthorizedAccessException("Cannot insert an entity belonging to a different company.");
+                }
+
+                entry.Entity.CompanyId = _currentCompanyId.Value;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                var originalCompanyId = entry.Property(nameof(ITenantEntity.CompanyId)).OriginalValue;
+                if (originalCompanyId is int orig && entry.Entity.CompanyId != orig)
+                {
+                    throw new UnauthorizedAccessException("Cannot change CompanyId on an existing entity.");
                 }
             }
         }
-
-        return base.SaveChangesAsync(cancellationToken);
     }
 }

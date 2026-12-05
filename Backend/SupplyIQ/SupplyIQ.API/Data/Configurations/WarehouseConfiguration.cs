@@ -23,15 +23,15 @@ public class WarehouseConfiguration : IEntityTypeConfiguration<Warehouse>
         // Define WarehouseId as the Primary Key (INT IDENTITY(1,1))
         builder.HasKey(w => w.WarehouseId);
 
-        // Required warehouse name (e.g., "Cairo Main Warehouse"); capped at 150 chars for indexing
+        // Required warehouse name (e.g., "Cairo Main Warehouse"); capped at 100 chars per contract
         builder.Property(w => w.Name)
             .IsRequired()
-            .HasMaxLength(150);
+            .HasMaxLength(100);
 
-        // Optional physical address or branch note; omits .IsRequired() so SQL Server allows NULL
+        // Optional physical address or branch note; capped at 150 chars and omits .IsRequired() so SQL Server allows NULL
         // (matching string? in Warehouse.cs)
         builder.Property(w => w.Location)
-            .HasMaxLength(300);
+            .HasMaxLength(150);
 
         // Tenant-scoped unique index: blocks duplicate warehouse names inside the same company,
         // while allowing Company 1 and Company 2 to both have a warehouse named "Main Warehouse".
