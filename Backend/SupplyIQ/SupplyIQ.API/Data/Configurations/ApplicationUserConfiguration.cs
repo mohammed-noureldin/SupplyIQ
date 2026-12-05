@@ -31,9 +31,10 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
             .IsRequired()
             .HasMaxLength(256);
 
-        // Tenant-scoped unique email: blocks duplicate employee emails inside the same company,
-        // while allowing the same email to exist in two separate companies if needed.
-        // Because CompanyId is listed first, this index also speeds up tenant-filtered user lookups.
+        // Emails are globally unique across the entire system because ASP.NET Core Identity enforces
+        // RequireUniqueEmail = true with UserName = Email, and login uses email alone without a CompanyId.
+        // This composite (CompanyId, Email) unique index acts as an extra tenant-level safeguard
+        // (and speeds up tenant-filtered user lookups), not the primary uniqueness boundary.
         builder.HasIndex(u => new { u.CompanyId, u.Email })
             .IsUnique();
 
