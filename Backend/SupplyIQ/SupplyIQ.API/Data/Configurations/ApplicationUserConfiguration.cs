@@ -21,19 +21,21 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         // NOTE: Table name ("AspNetUsers") and Primary Key (Id) are already configured
         // automatically by IdentityDbContext in base.OnModelCreating(modelBuilder).
 
-        // Required employee display name; capped at 150 chars instead of NVARCHAR(MAX)
+        // Required employee display name; capped at 100 chars per contract
         builder.Property(u => u.FullName)
             .IsRequired()
-            .HasMaxLength(150);
+            .HasMaxLength(100);
 
-        // Tighten Identity's default nullable Email column so every employee account requires an email
+        // Intentionally retained at ASP.NET Core Identity's standard 256-char length (over the PDF's 150)
+        // to stay aligned with Identity's built-in Email, NormalizedEmail, and UserName columns.
         builder.Property(u => u.Email)
             .IsRequired()
             .HasMaxLength(256);
 
-        // Tenant-scoped unique email: blocks duplicate employee emails inside the same company,
-        // while allowing the same email to exist in two separate companies if needed.
-        // Because CompanyId is listed first, this index also speeds up tenant-filtered user lookups.
+        // Emails are globally unique across the entire system because ASP.NET Core Identity enforces
+        // RequireUniqueEmail = true with UserName = Email, and login uses email alone without a CompanyId.
+        // This composite (CompanyId, Email) unique index acts as an extra tenant-level safeguard
+        // (and speeds up tenant-filtered user lookups), not the primary uniqueness boundary.
         builder.HasIndex(u => new { u.CompanyId, u.Email })
             .IsUnique();
 

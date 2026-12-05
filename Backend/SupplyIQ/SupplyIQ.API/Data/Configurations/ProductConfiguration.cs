@@ -20,11 +20,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
     {
         // Map explicitly to "Products" and attach database-level CHECK constraints.
         // Modern EF Core defines CHECK constraints inside ToTable() so SQL Server blocks
-        // negative prices or negative reorder levels even on direct SQL inserts/updates.
+        // negative prices or negative min stock levels even on direct SQL inserts/updates.
         builder.ToTable("Products", t =>
         {
             t.HasCheckConstraint("CK_Products_Price_NonNegative", "[Price] >= 0");
-            t.HasCheckConstraint("CK_Products_ReorderLevel_NonNegative", "[ReorderLevel] >= 0");
+            t.HasCheckConstraint("CK_Products_MinStockLevel_NonNegative", "[MinStockLevel] >= 0");
         });
 
         // Define ProductId as the Primary Key (INT IDENTITY(1,1))
@@ -37,12 +37,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         // Optional manufacturer barcode (EAN/UPC); omits .IsRequired() so SQL Server allows NULL
         builder.Property(p => p.Barcode)
-            .HasMaxLength(100);
+            .HasMaxLength(50);
 
         // Required product display name
         builder.Property(p => p.Name)
             .IsRequired()
-            .HasMaxLength(200);
+            .HasMaxLength(150);
 
         // Optional detailed product notes; omits .IsRequired() so SQL Server allows NULL
         builder.Property(p => p.Description)
@@ -51,7 +51,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // Required measurement unit (e.g., "Piece", "Box", "Kg") with SQL-level fallback default
         builder.Property(p => p.Unit)
             .IsRequired()
-            .HasMaxLength(30)
+            .HasMaxLength(20)
             .HasDefaultValue("Piece");
 
         // Exact SQL DECIMAL(18,2) currency storage (up to 16 digits before decimal + 2 decimal places).
@@ -60,7 +60,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasPrecision(18, 2);
 
         // SQL-level default of 0 so products without an explicit threshold default to 0
-        builder.Property(p => p.ReorderLevel)
+        builder.Property(p => p.MinStockLevel)
             .HasDefaultValue(0);
 
         // SQL-level default (BIT DEFAULT 1) matching Company, ApplicationUser, and Category

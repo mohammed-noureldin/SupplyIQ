@@ -12,7 +12,7 @@ using SupplyIQ.API.Data;
 namespace SupplyIQ.API.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261205003616_InitialCreate")]
+    [Migration("20261205140229_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -191,8 +191,8 @@ namespace SupplyIQ.API.Migrations
 
                     b.Property<string>("FullName")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -301,25 +301,30 @@ namespace SupplyIQ.API.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Active");
 
                     b.HasKey("CompanyId");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Companies", (string)null);
+                    b.ToTable("Companies", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Companies_Status_Valid", "[Status] IN ('Active', 'Suspended')");
+                        });
                 });
 
             modelBuilder.Entity("SupplyIQ.API.Entities.Product", b =>
@@ -331,8 +336,8 @@ namespace SupplyIQ.API.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ProductId"));
 
                     b.Property<string>("Barcode")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");
@@ -359,25 +364,25 @@ namespace SupplyIQ.API.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<int>("MinStockLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("ReorderLevel")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
                     b.Property<string>("Unit")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("Piece");
 
                     b.HasKey("ProductId");
@@ -393,9 +398,9 @@ namespace SupplyIQ.API.Migrations
 
                     b.ToTable("Products", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Products_Price_NonNegative", "[Price] >= 0");
+                            t.HasCheckConstraint("CK_Products_MinStockLevel_NonNegative", "[MinStockLevel] >= 0");
 
-                            t.HasCheckConstraint("CK_Products_ReorderLevel_NonNegative", "[ReorderLevel] >= 0");
+                            t.HasCheckConstraint("CK_Products_Price_NonNegative", "[Price] >= 0");
                         });
                 });
 
@@ -410,10 +415,15 @@ namespace SupplyIQ.API.Migrations
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime>("LastUpdated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
                     b.Property<int>("ProductId")
                         .HasColumnType("int");
 
-                    b.Property<int>("Quantity")
+                    b.Property<int>("QuantityOnHand")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
@@ -423,11 +433,6 @@ namespace SupplyIQ.API.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<int>("WarehouseId")
                         .HasColumnType("int");
@@ -443,25 +448,20 @@ namespace SupplyIQ.API.Migrations
 
                     b.ToTable("StockBalances", null, t =>
                         {
-                            t.HasCheckConstraint("CK_StockBalances_Quantity_NonNegative", "[Quantity] >= 0");
+                            t.HasCheckConstraint("CK_StockBalances_QuantityOnHand_NonNegative", "[QuantityOnHand] >= 0");
                         });
                 });
 
             modelBuilder.Entity("SupplyIQ.API.Entities.StockMovement", b =>
                 {
-                    b.Property<int>("StockMovementId")
+                    b.Property<int>("MovementId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("StockMovementId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MovementId"));
 
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetime2")
-                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<int>("CreatedByUserId")
                         .HasColumnType("int");
@@ -469,14 +469,15 @@ namespace SupplyIQ.API.Migrations
                     b.Property<int?>("FromWarehouseId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime>("MovementDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
                     b.Property<string>("MovementType")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("ProductId")
                         .HasColumnType("int");
@@ -484,14 +485,14 @@ namespace SupplyIQ.API.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
 
-                    b.Property<string>("Reference")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int?>("ToWarehouseId")
                         .HasColumnType("int");
 
-                    b.HasKey("StockMovementId");
+                    b.HasKey("MovementId");
 
                     b.HasIndex("CreatedByUserId");
 
@@ -501,9 +502,9 @@ namespace SupplyIQ.API.Migrations
 
                     b.HasIndex("ToWarehouseId");
 
-                    b.HasIndex("CompanyId", "CreatedAt");
+                    b.HasIndex("CompanyId", "MovementDate");
 
-                    b.HasIndex("CompanyId", "ProductId", "MovementType", "CreatedAt");
+                    b.HasIndex("CompanyId", "ProductId", "MovementType", "MovementDate");
 
                     b.ToTable("StockMovements", null, t =>
                         {
@@ -537,13 +538,13 @@ namespace SupplyIQ.API.Migrations
                         .HasDefaultValue(true);
 
                     b.Property<string>("Location")
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("WarehouseId");
 

@@ -18,10 +18,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
 {
     /// <summary>
     /// Tenant CompanyId for the current scoped HTTP request (null during anonymous endpoints or migrations).
-    /// Stored as an instance field so EF Core parameterizes Global Query Filters dynamically per request
-    /// instead of freezing a single value at application startup.
+    /// Stored as an instance field so SaveChangesAsync can tell whether a request has an authenticated tenant.
     /// </summary>
     private readonly int? _currentCompanyId;
+
+    /// <summary>
+    /// Concrete tenant ID used by Global Query Filters (0 when unauthenticated, returning 0 rows fail-closed).
+    /// Stored as an instance field so EF Core parameterizes Global Query Filters dynamically per request.
+    /// </summary>
+    private readonly int _tenantFilterId;
 
     /// <summary>
     /// Initializes a new scoped AppDbContext per HTTP request.
@@ -37,6 +42,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
         : base(options)
     {
         _currentCompanyId = tenantProvider?.GetCompanyId();
+        _tenantFilterId = _currentCompanyId ?? 0;
     }
 
     // NOTE: Users (Table 2), Roles (Table 3), and UserRoles (Table 4) DbSets
@@ -93,34 +99,65 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<int>
     /// <summary>
     /// Generic helper invoked via reflection in OnModelCreating to attach a strongly-typed
     /// Global Query Filter to a single ITenantEntity type.
-    /// When _currentCompanyId has a value (authenticated request), SQL Server only returns rows
-    /// matching that CompanyId. When null (login, register, migrations), the filter passes through.
+    /// Fail-closed behavior: when _currentCompanyId is null (unauthenticated or background scope),
+    /// _tenantFilterId is 0 so queries return 0 rows instead of leaking all tenants' rows.
+    /// Any anonymous or background code that needs to read an ITenantEntity must call .IgnoreQueryFilters().
+    /// Do NOT call UserManager.FindByEmailAsync or FindByIdAsync in anonymous endpoints, because Identity's
+    /// stores do not apply .IgnoreQueryFilters() and those lookups will always return null.
     /// </summary>
     private void ApplyTenantQueryFilter<TEntity>(ModelBuilder modelBuilder)
         where TEntity : class, ITenantEntity
     {
         modelBuilder.Entity<TEntity>()
-            .HasQueryFilter(e => _currentCompanyId == null || e.CompanyId == _currentCompanyId);
+            .HasQueryFilter(e => e.CompanyId == _tenantFilterId);
     }
 
     /// <summary>
-    /// Intercepts asynchronous saves to automatically stamp CompanyId onto any newly added
-    /// ITenantEntity whose CompanyId was left at 0 during an authenticated request.
-    /// Acts as a defense-in-depth safeguard alongside explicit service logic.
+    /// Intercepts synchronous saves to enforce strict multi-tenant CompanyId isolation
+    /// before writing changes to SQL Server.
     /// </summary>
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        if (_currentCompanyId.HasValue)
+        EnforceTenantIsolation();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    /// <summary>
+    /// Intercepts asynchronous saves to enforce strict multi-tenant CompanyId isolation
+    /// before writing changes to SQL Server.
+    /// </summary>
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        EnforceTenantIsolation();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>
+    /// Validates and stamps ITenantEntity rows on insert and blocks cross-tenant CompanyId reassignment on update.
+    /// </summary>
+    private void EnforceTenantIsolation()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantEntity>())
         {
-            foreach (var entry in ChangeTracker.Entries<ITenantEntity>())
+            if (entry.State == EntityState.Added && _currentCompanyId.HasValue)
             {
-                if (entry.State == EntityState.Added && entry.Entity.CompanyId == 0)
+                if (entry.Entity.CompanyId != 0 && entry.Entity.CompanyId != _currentCompanyId.Value)
                 {
-                    entry.Entity.CompanyId = _currentCompanyId.Value;
+                    throw new UnauthorizedAccessException("Cannot insert an entity belonging to a different company.");
+                }
+
+                entry.Entity.CompanyId = _currentCompanyId.Value;
+            }
+            else if (entry.State == EntityState.Modified)
+            {
+                var originalCompanyId = entry.Property(nameof(ITenantEntity.CompanyId)).OriginalValue;
+                if (originalCompanyId is int orig && entry.Entity.CompanyId != orig)
+                {
+                    throw new UnauthorizedAccessException("Cannot change CompanyId on an existing entity.");
                 }
             }
         }
-
-        return base.SaveChangesAsync(cancellationToken);
     }
 }
