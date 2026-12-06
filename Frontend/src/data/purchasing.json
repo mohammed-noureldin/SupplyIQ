@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "suppliers": [
+    { "supplierId": 1, "companyId": 1, "name": "مؤسسة الإمداد الحديث", "phone": "01012345678", "email": "sales@modern-supply.test", "isActive": true },
+    { "supplierId": 2, "companyId": 1, "name": "الشركة المتحدة للتجارة", "phone": "01123456789", "email": "orders@united-trade.test", "isActive": true },
+    { "supplierId": 3, "companyId": 1, "name": "النخبة للأدوات المكتبية", "phone": "01234567890", "email": "info@elite-office.test", "isActive": true },
+    { "supplierId": 4, "companyId": 2, "name": "مورد الشركة التجريبية", "phone": "01099999999", "email": "info@other-co.test", "isActive": true }
+  ],
+  "supplierProducts": [
+    { "supplierProductId": 1, "companyId": 1, "supplierId": 1, "productId": 1, "unitCost": 172, "leadTimeDays": 4 },
+    { "supplierProductId": 2, "companyId": 1, "supplierId": 2, "productId": 1, "unitCost": 168, "leadTimeDays": 7 },
+    { "supplierProductId": 3, "companyId": 1, "supplierId": 1, "productId": 2, "unitCost": 300, "leadTimeDays": 5 },
+    { "supplierProductId": 4, "companyId": 1, "supplierId": 2, "productId": 2, "unitCost": 295, "leadTimeDays": 6 },
+    { "supplierProductId": 5, "companyId": 1, "supplierId": 3, "productId": 3, "unitCost": 42, "leadTimeDays": 2 },
+    { "supplierProductId": 6, "companyId": 1, "supplierId": 1, "productId": 3, "unitCost": 45, "leadTimeDays": 3 },
+    { "supplierProductId": 7, "companyId": 1, "supplierId": 2, "productId": 4, "unitCost": 37, "leadTimeDays": 3 },
+    { "supplierProductId": 8, "companyId": 1, "supplierId": 3, "productId": 4, "unitCost": 40, "leadTimeDays": 2 },
+    { "supplierProductId": 9, "companyId": 1, "supplierId": 1, "productId": 5, "unitCost": 640, "leadTimeDays": 6 },
+    { "supplierProductId": 10, "companyId": 1, "supplierId": 3, "productId": 5, "unitCost": 655, "leadTimeDays": 4 }
+  ],
+  "recommendations": [],
+  "purchaseRequests": [],
+  "purchaseRequestItems": [],
+  "purchaseOrders": [],
+  "purchaseOrderItems": [],
+  "goodsReceipts": [],
+  "goodsReceiptItems": []
+}
