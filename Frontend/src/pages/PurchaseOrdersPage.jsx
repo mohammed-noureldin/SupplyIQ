@@ -1,10 +1,308 @@
-import { useMemo, useState } from 'react'
-import { ClipboardCheck, PackageCheck } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
-import Modal from '../components/Modal'
-import FormField from '../components/FormField'
-import SearchBar from '../components/SearchBar'
-import StatusBadge from '../components/StatusBadge'
-import { useApp } from '../context/AppContext'
-import { currency, dateShort, getProductName, getSupplierName, number } from '../lib/utils'
-export default function PurchaseOrdersPage(){const {tenantData:db,receiveOrder,cancelOrder}=useApp();const [query,setQuery]=useState('');const [open,setOpen]=useState(null);const [quantity,setQuantity]=useState(1);const [note,setNote]=useState('استلام أمر شراء');const [error,setError]=useState('');const rows=useMemo(()=>db.purchaseOrders.filter(o=>getProductName(db,o.productId).toLowerCase().includes(query.toLowerCase())||String(o.id).includes(query)),[db,query]);const submit=e=>{e.preventDefault();const r=receiveOrder(open.id,quantity,note);if(r.ok){setOpen(null);setError('')}else setError(r.message)};return <><PageHeader title="أوامر الشراء والاستلام" description="متابعة الأوامر المرسلة للموردين وتسجيل الاستلام الجزئي أو الكامل."/><div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4"><div className="mb-4"><SearchBar value={query} onChange={setQuery} placeholder="ابحث بالمنتج أو رقم الأمر..."/></div><div className="overflow-x-auto"><table className="w-full min-w-[900px] text-right"><thead className="table-head"><tr>{['رقم الأمر','المنتج','المورد','الكمية المطلوبة','المستلم','المتبقي','سعر الوحدة','الحالة','إجراء'].map(x=><th key={x} className="px-4 py-3">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-50">{rows.map(o=>{const remaining=o.quantity-o.receivedQuantity;return <tr key={o.id} className="text-sm"><td className="px-4 py-4 font-mono font-bold text-slate-500">PO-{o.id}</td><td className="px-4 py-4 font-bold">{getProductName(db,o.productId)}</td><td className="px-4 py-4 text-slate-500">{getSupplierName(db,o.supplierId)}</td><td className="px-4 py-4">{number(o.quantity)}</td><td className="px-4 py-4 font-bold text-emerald-700">{number(o.receivedQuantity)}</td><td className="px-4 py-4 font-bold text-amber-700">{number(remaining)}</td><td className="px-4 py-4">{currency(o.unitPrice)}</td><td className="px-4 py-4"><StatusBadge status={o.status}/></td><td className="px-4 py-4">{remaining>0&&o.status!=='Cancelled'?<div className="flex gap-2"><button className="flex items-center gap-1 rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-700" onClick={()=>{setOpen(o);setQuantity(remaining);setError('')}}><PackageCheck size={15}/> استلام</button><button className="rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700" onClick={()=>{if(window.confirm('هل تريد إلغاء أمر الشراء؟'))cancelOrder(o.id)}}>إلغاء</button></div>:<span className="text-xs text-slate-400">{o.status==='Cancelled'?'ملغي':'مكتمل'}</span>}</td></tr>})}</tbody></table>{!rows.length&&<p className="p-10 text-center text-sm text-slate-400">لا توجد أوامر شراء حتى الآن</p>}</div></div><Modal open={!!open} onClose={()=>setOpen(null)} title={`استلام أمر الشراء PO-${open?.id}`} subtitle="تسجيل الكمية المستلمة سيزيد رصيد أول مخزن مسجل للشركة ويسجل حركة IN."><div className="mb-4 rounded-xl bg-slate-50 p-4 text-sm"><p className="font-bold">{getProductName(db,open?.productId)}</p><div className="mt-2 flex justify-between text-slate-500"><span>الكمية المطلوبة: {open?.quantity}</span><span>المتبقي: {(open?.quantity||0)-(open?.receivedQuantity||0)}</span></div></div><form onSubmit={submit} className="space-y-4"><FormField label="الكمية المستلمة" required><input className="field" type="number" min="1" max={(open?.quantity||0)-(open?.receivedQuantity||0)} required value={quantity} onChange={e=>setQuantity(e.target.value)}/></FormField><FormField label="ملاحظات الاستلام"><textarea className="field min-h-20" value={note} onChange={e=>setNote(e.target.value)}/></FormField>{error&&<p className="text-sm text-rose-600">{error}</p>}<button className="btn-primary">تأكيد الاستلام وتحديث المخزون</button></form></Modal></>}
+import { useState } from "react";
+import { PackageCheck } from "lucide-react";
+import PageHeader from "../components/PageHeader";
+import Modal from "../components/Modal";
+import FormField from "../components/FormField";
+import SearchBar from "../components/SearchBar";
+import StatusBadge from "../components/StatusBadge";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { useApp } from "../context/AppContext";
+import { usePurchasing } from "../context/PurchasingContext";
+import { currency, dateShort, getProductName, number } from "../lib/utils";
+
+export default function PurchaseOrdersPage() {
+  const { tenantData: app } = useApp();
+  const { data, canReceive, canCancelOrder, receiveOrder, cancelOrder } =
+    usePurchasing();
+
+  const supplierName = (id) =>
+    data.suppliers.find((s) => s.supplierId === id)?.name || "—";
+  const warehouseName = (id) =>
+    app.warehouses.find((w) => w.id === id)?.name || "—";
+  const itemsOf = (id) =>
+    data.purchaseOrderItems.filter((i) => i.purchaseOrderId === id);
+
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+  const [receiving, setReceiving] = useState(null);
+  const [lines, setLines] = useState([]);
+  const [notes, setNotes] = useState("");
+  const [recvError, setRecvError] = useState("");
+  const [cancelling, setCancelling] = useState(null);
+
+  const rows = data.purchaseOrders
+    .filter((o) => {
+      const text = [
+        `PO-${o.purchaseOrderId}`,
+        supplierName(o.supplierId),
+        ...itemsOf(o.purchaseOrderId).map((i) =>
+          getProductName(app, i.productId),
+        ),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return text.includes(query.toLowerCase());
+    })
+    .sort((a, b) => b.purchaseOrderId - a.purchaseOrderId);
+
+  const openReceive = (po) => {
+    setLines(
+      itemsOf(po.purchaseOrderId).map((i) => ({
+        purchaseOrderItemId: i.purchaseOrderItemId,
+        receivedQty: String(i.orderedQty - i.receivedQty),
+        damagedQty: "0",
+      })),
+    );
+    setNotes("");
+    setRecvError("");
+    setReceiving(po);
+  };
+
+  const setLine = (id, patch) =>
+    setLines(
+      lines.map((l) => (l.purchaseOrderItemId === id ? { ...l, ...patch } : l)),
+    );
+
+  const submit = (e) => {
+    e.preventDefault();
+    const r = receiveOrder(receiving.purchaseOrderId, { notes, lines });
+    if (!r.ok) return setRecvError(r.message);
+    setError("");
+    setReceiving(null);
+  };
+
+  const confirmCancel = () => {
+    const r = cancelOrder(cancelling.purchaseOrderId);
+    setError(r.ok ? "" : r.message);
+    setCancelling(null);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="أوامر الشراء والاستلام"
+        description="متابعة الأوامر المرسلة للموردين وتسجيل الاستلام الجزئي أو الكامل."
+      />
+
+      <div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4">
+        <div className="mb-4">
+          <SearchBar
+            value={query}
+            onChange={setQuery}
+            placeholder="ابحث بالمورد أو المنتج أو رقم الأمر..."
+          />
+        </div>
+        {error && (
+          <p className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+            {error}
+          </p>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1000px] text-right">
+            <thead className="table-head">
+              <tr>
+                {[
+                  "رقم الأمر",
+                  "المورد",
+                  "الأصناف",
+                  "التقدم",
+                  "مخزن الاستلام",
+                  "التسليم المتوقع",
+                  "الإجمالي",
+                  "الحالة",
+                  "إجراء",
+                ].map((x) => (
+                  <th key={x} className="px-4 py-3">
+                    {x}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {rows.map((o) => {
+                const items = itemsOf(o.purchaseOrderId);
+                const ordered = items.reduce((a, i) => a + i.orderedQty, 0);
+                const received = items.reduce((a, i) => a + i.receivedQty, 0);
+                const damaged = items.reduce((a, i) => a + i.damagedQty, 0);
+                const total = items.reduce(
+                  (a, i) => a + i.orderedQty * i.unitCost,
+                  0,
+                );
+                const open =
+                  o.status === "Sent" || o.status === "PartiallyReceived";
+                return (
+                  <tr key={o.purchaseOrderId} className="text-sm">
+                    <td className="px-4 py-4 font-mono font-bold text-slate-500">
+                      PO-{o.purchaseOrderId}
+                    </td>
+                    <td className="px-4 py-4 font-bold">
+                      {supplierName(o.supplierId)}
+                    </td>
+                    <td className="px-4 py-4 text-slate-600">
+                      {items.slice(0, 2).map((i) => (
+                        <div key={i.purchaseOrderItemId}>
+                          {getProductName(app, i.productId)} ×{" "}
+                          <b>{number(i.orderedQty)}</b>
+                        </div>
+                      ))}
+                      {items.length > 2 && (
+                        <span className="text-xs text-slate-400">
+                          +{items.length - 2} أصناف أخرى
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className="font-bold text-emerald-700">
+                        {number(received)}
+                      </span>{" "}
+                      / {number(ordered)}
+                      {damaged > 0 && (
+                        <p className="text-xs text-rose-600">
+                          تالف: {number(damaged)}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-4 text-slate-500">
+                      {warehouseName(o.warehouseId)}
+                    </td>
+                    <td className="px-4 py-4 text-slate-500">
+                      {dateShort(o.expectedDeliveryDate)}
+                    </td>
+                    <td className="px-4 py-4">{currency(total)}</td>
+                    <td className="px-4 py-4">
+                      <StatusBadge status={o.status} />
+                    </td>
+                    <td className="px-4 py-4">
+                      {open ? (
+                        <div className="flex gap-2">
+                          {canReceive && (
+                            <button
+                              className="flex items-center gap-1 rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-700"
+                              onClick={() => openReceive(o)}
+                            >
+                              <PackageCheck size={15} /> استلام
+                            </button>
+                          )}
+                          {canCancelOrder && (
+                            <button
+                              className="rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700"
+                              onClick={() => setCancelling(o)}
+                            >
+                              إلغاء
+                            </button>
+                          )}
+                          {!canReceive && !canCancelOrder && (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          {o.status === "Cancelled" ? "ملغي" : "مكتمل"}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!rows.length && (
+            <p className="p-10 text-center text-sm text-slate-400">
+              لا توجد أوامر شراء حتى الآن
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* استلام */}
+      <Modal
+        open={!!receiving}
+        onClose={() => setReceiving(null)}
+        title={`استلام أمر الشراء PO-${receiving?.purchaseOrderId}`}
+        subtitle={`سيتم زيادة رصيد مخزن: ${warehouseName(receiving?.warehouseId)}. الكمية التالفة لا تدخل المخزون.`}
+      >
+        <form onSubmit={submit} className="space-y-4">
+          <div className="space-y-3">
+            {receiving &&
+              itemsOf(receiving.purchaseOrderId).map((i) => {
+                const remaining = i.orderedQty - i.receivedQty;
+                const line = lines.find(
+                  (l) => l.purchaseOrderItemId === i.purchaseOrderItemId,
+                );
+                return (
+                  <div
+                    key={i.purchaseOrderItemId}
+                    className="rounded-xl bg-slate-50 p-3"
+                  >
+                    <p className="font-bold">
+                      {getProductName(app, i.productId)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      المطلوب {i.orderedQty} · المستلم سابقاً {i.receivedQty} ·
+                      المتبقي {remaining}
+                    </p>
+                    {remaining > 0 ? (
+                      <div className="mt-2 grid grid-cols-2 gap-3">
+                        <FormField label="الكمية المستلمة">
+                          <input
+                            className="field"
+                            type="number"
+                            min="0"
+                            max={remaining}
+                            value={line?.receivedQty ?? ""}
+                            onChange={(e) =>
+                              setLine(i.purchaseOrderItemId, {
+                                receivedQty: e.target.value,
+                              })
+                            }
+                          />
+                        </FormField>
+                        <FormField label="منها تالف">
+                          <input
+                            className="field"
+                            type="number"
+                            min="0"
+                            value={line?.damagedQty ?? ""}
+                            onChange={(e) =>
+                              setLine(i.purchaseOrderItemId, {
+                                damagedQty: e.target.value,
+                              })
+                            }
+                          />
+                        </FormField>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-xs font-bold text-emerald-700">
+                        تم استلام هذا الصنف بالكامل
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+          <FormField label="ملاحظات الاستلام">
+            <textarea
+              maxLength={300}
+              className="field min-h-20"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </FormField>
+          {recvError && <p className="text-sm text-rose-600">{recvError}</p>}
+          <button className="btn-primary w-full">
+            تأكيد الاستلام وتحديث المخزون
+          </button>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!cancelling}
+        onClose={() => setCancelling(null)}
+        title="إلغاء أمر الشراء"
+        message="هل تريد إلغاء أمر الشراء؟ لا يمكن التراجع عن الإلغاء."
+        onConfirm={confirmCancel}
+      />
+    </>
+  );
+}
