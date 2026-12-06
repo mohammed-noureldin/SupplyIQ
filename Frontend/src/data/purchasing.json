@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "suppliers": [
     { "supplierId": 1, "companyId": 1, "name": "مؤسسة الإمداد الحديث", "phone": "01012345678", "email": "sales@modern-supply.test", "isActive": true },
     { "supplierId": 2, "companyId": 1, "name": "الشركة المتحدة للتجارة", "phone": "01123456789", "email": "orders@united-trade.test", "isActive": true },
@@ -19,10 +19,23 @@
     { "supplierProductId": 10, "companyId": 1, "supplierId": 3, "productId": 5, "unitCost": 655, "leadTimeDays": 4 }
   ],
   "recommendations": [],
-  "purchaseRequests": [],
-  "purchaseRequestItems": [],
-  "purchaseOrders": [],
-  "purchaseOrderItems": [],
+  "purchaseRequests": [
+    { "purchaseRequestId": 1, "companyId": 1, "supplierId": 1, "recommendationId": null, "status": "PendingApproval", "notes": "طلب شهري", "rejectionReason": null, "createdByUserId": 2, "decidedByUserId": null, "createdAt": "2026-12-04T10:30:00.000Z", "decidedAt": null },
+    { "purchaseRequestId": 2, "companyId": 1, "supplierId": 3, "recommendationId": null, "status": "Rejected", "notes": null, "rejectionReason": "الكمية كبيرة، يرجى تقليلها وإعادة الإرسال", "createdByUserId": 2, "decidedByUserId": 1, "createdAt": "2026-12-02T09:00:00.000Z", "decidedAt": "2026-12-02T12:00:00.000Z" },
+    { "purchaseRequestId": 3, "companyId": 1, "supplierId": 1, "recommendationId": null, "status": "Approved", "notes": null, "rejectionReason": null, "createdByUserId": 1, "decidedByUserId": 1, "createdAt": "2026-12-05T09:30:00.000Z", "decidedAt": "2026-12-05T09:30:00.000Z" }
+  ],
+  "purchaseRequestItems": [
+    { "purchaseRequestItemId": 1, "companyId": 1, "purchaseRequestId": 1, "productId": 1, "quantity": 120 },
+    { "purchaseRequestItemId": 2, "companyId": 1, "purchaseRequestId": 1, "productId": 3, "quantity": 60 },
+    { "purchaseRequestItemId": 3, "companyId": 1, "purchaseRequestId": 2, "productId": 3, "quantity": 500 },
+    { "purchaseRequestItemId": 4, "companyId": 1, "purchaseRequestId": 3, "productId": 5, "quantity": 20 }
+  ],
+  "purchaseOrders": [
+    { "purchaseOrderId": 1, "companyId": 1, "purchaseRequestId": 3, "supplierId": 1, "warehouseId": 1, "orderDate": "2026-12-05", "expectedDeliveryDate": "2026-12-11", "actualDeliveryDate": null, "status": "Sent", "createdByUserId": 1 }
+  ],
+  "purchaseOrderItems": [
+    { "purchaseOrderItemId": 1, "companyId": 1, "purchaseOrderId": 1, "productId": 5, "orderedQty": 20, "receivedQty": 0, "damagedQty": 0, "unitCost": 640 }
+  ],
   "goodsReceipts": [],
   "goodsReceiptItems": []
 }

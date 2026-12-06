@@ -1,10 +1,414 @@
-import { useMemo, useState } from 'react'
-import { Check, Plus, X } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
-import Modal from '../components/Modal'
-import FormField from '../components/FormField'
-import SearchBar from '../components/SearchBar'
-import StatusBadge from '../components/StatusBadge'
-import { useApp } from '../context/AppContext'
-import { currency, dateShort, getProductName, getSupplierName, number } from '../lib/utils'
-export default function PurchaseRequestsPage(){const {tenantData:db,user,createPurchaseRequest,submitRequest,decideRequest}=useApp();const [query,setQuery]=useState('');const [filter,setFilter]=useState('all');const [open,setOpen]=useState(false);const [form,setForm]=useState({productId:db.products[0]?.id||'',supplierId:db.suppliers[0]?.id||'',quantity:1,status:'PendingApproval'});const [error,setError]=useState('');const rows=useMemo(()=>db.purchaseRequests.filter(r=>(filter==='all'||r.status===filter)&&(getProductName(db,r.productId).toLowerCase().includes(query.toLowerCase())||String(r.id).includes(query))),[db,filter,query]);const save=e=>{e.preventDefault();createPurchaseRequest(form);setOpen(false)};const action=(id,decision)=>{const r=decideRequest(id,decision);if(!r.ok)setError(r.message);else setError('')};return <><PageHeader title="طلبات الشراء" description="إنشاء طلبات الشراء ومتابعة المسودات والموافقات والرفض." action={<button className="btn-primary flex items-center gap-2" onClick={()=>{setError('');setOpen(true)}}><Plus size={18}/> طلب شراء جديد</button>}/><div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4"><div className="mb-4 flex flex-wrap gap-3"><SearchBar value={query} onChange={setQuery} placeholder="ابحث بالمنتج أو رقم الطلب..."/><select className="field max-w-[220px]" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">كل الحالات</option><option value="Draft">مسودة</option><option value="PendingApproval">بانتظار الموافقة</option><option value="Approved">مقبول</option><option value="Rejected">مرفوض</option></select></div>{error&&<p className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}<div className="overflow-x-auto"><table className="w-full min-w-[850px] text-right"><thead className="table-head"><tr>{['رقم الطلب','المنتج','المورد المقترح','الكمية','تاريخ الإنشاء','الحالة','الإجراءات'].map(x=><th key={x} className="px-4 py-3">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-50">{rows.map(r=><tr key={r.id} className="text-sm"><td className="px-4 py-4 font-mono font-bold text-slate-500">PR-{r.id}</td><td className="px-4 py-4 font-bold">{getProductName(db,r.productId)}</td><td className="px-4 py-4 text-slate-500">{getSupplierName(db,r.supplierId)}</td><td className="px-4 py-4 font-bold">{number(r.quantity)}</td><td className="px-4 py-4 text-slate-500">{dateShort(r.createdAt)}</td><td className="px-4 py-4"><StatusBadge status={r.status}/></td><td className="px-4 py-4">{r.status==='PendingApproval'&&user?.role==='Manager'?<div className="flex gap-2"><button onClick={()=>action(r.id,'Approved')} className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs font-bold text-emerald-700"><Check size={14}/> موافقة</button><button onClick={()=>action(r.id,'Rejected')} className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700"><X size={14}/> رفض</button></div>:r.status==='Draft'?<button onClick={()=>submitRequest(r.id)} className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700">إرسال للموافقة</button>:<span className="text-xs text-slate-400">{r.status==='PendingApproval'?'بانتظار المدير':'—'}</span>}</td></tr>)}</tbody></table>{!rows.length&&<p className="p-10 text-center text-sm text-slate-400">لا توجد طلبات مطابقة</p>}</div></div><Modal open={open} onClose={()=>setOpen(false)} title="إنشاء طلب شراء" subtitle="سيتم إرسال الطلب للمدير للموافقة."><form onSubmit={save} className="space-y-4"><FormField label="المنتج" required><select className="field" value={form.productId} onChange={e=>setForm({...form,productId:e.target.value})}>{db.products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></FormField><FormField label="المورد المقترح" required><select className="field" value={form.supplierId} onChange={e=>setForm({...form,supplierId:e.target.value})}>{db.suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></FormField><FormField label="الكمية المطلوبة" required><input className="field" required min="1" type="number" value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})}/></FormField><FormField label="حالة الطلب"><select className="field" value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="PendingApproval">إرسال للموافقة الآن</option><option value="Draft">حفظ كمسودة</option></select></FormField><div className="rounded-xl bg-blue-50 p-3 text-xs leading-6 text-blue-800">عند إرسال الطلب سيظهر للمدير للموافقة. المسودة يمكن إرسالها لاحقاً.</div><button className="btn-primary">إرسال طلب الشراء</button></form></Modal></>}
+import { useState } from "react";
+import { Check, Plus, Trash2, X } from "lucide-react";
+import PageHeader from "../components/PageHeader";
+import Modal from "../components/Modal";
+import FormField from "../components/FormField";
+import SearchBar from "../components/SearchBar";
+import StatusBadge from "../components/StatusBadge";
+import { useApp } from "../context/AppContext";
+import { usePurchasing } from "../context/PurchasingContext";
+import { dateShort, getProductName, number } from "../lib/utils";
+
+export default function PurchaseRequestsPage() {
+  const { tenantData: app, user } = useApp();
+  const {
+    data,
+    canCreateRequest,
+    createPurchaseRequest,
+    submitRequest,
+    approveRequest,
+    rejectRequest,
+  } = usePurchasing();
+  const isManager = user?.role === "Manager";
+
+  const supplierName = (id) =>
+    data.suppliers.find((s) => s.supplierId === id)?.name || "—";
+  const itemsOf = (id) =>
+    data.purchaseRequestItems.filter((i) => i.purchaseRequestId === id);
+  const activeSuppliers = data.suppliers.filter((s) => s.isActive);
+  const pricedProducts = (sid) =>
+    data.supplierProducts
+      .filter((x) => x.supplierId === Number(sid))
+      .map((x) => x.productId);
+
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [error, setError] = useState("");
+
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ supplierId: "", notes: "", items: [] });
+  const [formError, setFormError] = useState("");
+
+  const [approving, setApproving] = useState(null);
+  const [warehouseId, setWarehouseId] = useState("");
+  const [rejecting, setRejecting] = useState(null);
+  const [reason, setReason] = useState("");
+
+  const rows = data.purchaseRequests
+    .filter((r) => {
+      const text = [
+        `PR-${r.purchaseRequestId}`,
+        supplierName(r.supplierId),
+        ...itemsOf(r.purchaseRequestId).map((i) =>
+          getProductName(app, i.productId),
+        ),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return (
+        (filter === "all" || r.status === filter) &&
+        text.includes(query.toLowerCase())
+      );
+    })
+    .sort((a, b) => b.purchaseRequestId - a.purchaseRequestId);
+
+  const startNew = () => {
+    const sid = activeSuppliers[0]?.supplierId || "";
+    setForm({
+      supplierId: sid,
+      notes: "",
+      items: [{ productId: pricedProducts(sid)[0] || "", quantity: 1 }],
+    });
+    setFormError("");
+    setOpen(true);
+  };
+  const changeSupplier = (sid) =>
+    setForm({
+      ...form,
+      supplierId: sid,
+      items: [{ productId: pricedProducts(sid)[0] || "", quantity: 1 }],
+    });
+  const setItem = (idx, patch) =>
+    setForm({
+      ...form,
+      items: form.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)),
+    });
+  const removeItem = (idx) =>
+    setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
+  const addItem = () => {
+    const used = form.items.map((i) => Number(i.productId));
+    const next = pricedProducts(form.supplierId).find((p) => !used.includes(p));
+    if (next)
+      setForm({
+        ...form,
+        items: [...form.items, { productId: next, quantity: 1 }],
+      });
+  };
+  const save = (submit) => {
+    const r = createPurchaseRequest({ ...form, submit });
+    if (!r.ok) return setFormError(r.message);
+    setOpen(false);
+  };
+
+  const send = (id) => {
+    const r = submitRequest(id);
+    setError(r.ok ? "" : r.message);
+  };
+  const confirmApprove = () => {
+    const r = approveRequest(approving.purchaseRequestId, warehouseId);
+    setError(r.ok ? "" : r.message);
+    setApproving(null);
+  };
+  const confirmReject = (e) => {
+    e.preventDefault();
+    const r = rejectRequest(rejecting.purchaseRequestId, reason);
+    if (!r.ok) return setError(r.message);
+    setError("");
+    setRejecting(null);
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="طلبات الشراء"
+        description="إنشاء طلبات الشراء ومتابعة المسودات والموافقات والرفض."
+        action={
+          canCreateRequest && (
+            <button
+              className="btn-primary flex items-center gap-2"
+              onClick={startNew}
+            >
+              <Plus size={18} /> طلب شراء جديد
+            </button>
+          )
+        }
+      />
+
+      <div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4">
+        <div className="mb-4 flex flex-wrap gap-3">
+          <SearchBar
+            value={query}
+            onChange={setQuery}
+            placeholder="ابحث بالمورد أو المنتج أو رقم الطلب..."
+          />
+          <select
+            className="field max-w-[220px]"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">كل الحالات</option>
+            <option value="Draft">مسودة</option>
+            <option value="PendingApproval">بانتظار الموافقة</option>
+            <option value="Approved">مقبول</option>
+            <option value="Rejected">مرفوض</option>
+          </select>
+        </div>
+        {error && (
+          <p className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+            {error}
+          </p>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-right">
+            <thead className="table-head">
+              <tr>
+                {[
+                  "رقم الطلب",
+                  "المورد",
+                  "الأصناف",
+                  "تاريخ الإنشاء",
+                  "الحالة",
+                  "الإجراءات",
+                ].map((x) => (
+                  <th key={x} className="px-4 py-3">
+                    {x}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {rows.map((r) => {
+                const items = itemsOf(r.purchaseRequestId);
+                return (
+                  <tr key={r.purchaseRequestId} className="text-sm">
+                    <td className="px-4 py-4 font-mono font-bold text-slate-500">
+                      PR-{r.purchaseRequestId}
+                    </td>
+                    <td className="px-4 py-4 font-bold">
+                      {supplierName(r.supplierId)}
+                    </td>
+                    <td className="px-4 py-4 text-slate-600">
+                      {items.slice(0, 2).map((i) => (
+                        <div key={i.purchaseRequestItemId}>
+                          {getProductName(app, i.productId)} ×{" "}
+                          <b>{number(i.quantity)}</b>
+                        </div>
+                      ))}
+                      {items.length > 2 && (
+                        <span className="text-xs text-slate-400">
+                          +{items.length - 2} أصناف أخرى
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4 text-slate-500">
+                      {dateShort(r.createdAt)}
+                    </td>
+                    <td className="px-4 py-4">
+                      <StatusBadge status={r.status} />
+                      {r.status === "Rejected" && (
+                        <p className="mt-1 max-w-[220px] text-xs text-rose-600">
+                          {r.rejectionReason}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
+                      {r.status === "PendingApproval" && isManager ? (
+                        <div className="flex gap-2">
+                          <button
+                            className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs font-bold text-emerald-700"
+                            onClick={() => {
+                              setWarehouseId(app.warehouses[0]?.id || "");
+                              setApproving(r);
+                            }}
+                          >
+                            <Check size={14} /> موافقة
+                          </button>
+                          <button
+                            className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700"
+                            onClick={() => {
+                              setReason("");
+                              setRejecting(r);
+                            }}
+                          >
+                            <X size={14} /> رفض
+                          </button>
+                        </div>
+                      ) : r.status === "Draft" && canCreateRequest ? (
+                        <button
+                          className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700"
+                          onClick={() => send(r.purchaseRequestId)}
+                        >
+                          إرسال للموافقة
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          {r.status === "PendingApproval"
+                            ? "بانتظار المدير"
+                            : "—"}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!rows.length && (
+            <p className="p-10 text-center text-sm text-slate-400">
+              لا توجد طلبات مطابقة
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* طلب جديد */}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="إنشاء طلب شراء"
+        subtitle="اختر المورد ثم أصناف الطلب من أسعاره المسجلة."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save(true);
+          }}
+          className="space-y-4"
+        >
+          <FormField label="المورد" required>
+            <select
+              className="field"
+              value={form.supplierId}
+              onChange={(e) => changeSupplier(e.target.value)}
+            >
+              {activeSuppliers.map((s) => (
+                <option key={s.supplierId} value={s.supplierId}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-slate-700">الأصناف</p>
+            {form.items.map((it, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <select
+                  className="field flex-1"
+                  value={it.productId}
+                  onChange={(e) => setItem(idx, { productId: e.target.value })}
+                >
+                  {pricedProducts(form.supplierId)
+                    .filter(
+                      (p) =>
+                        p === Number(it.productId) ||
+                        !form.items.some((o) => Number(o.productId) === p),
+                    )
+                    .map((p) => (
+                      <option key={p} value={p}>
+                        {getProductName(app, p)}
+                      </option>
+                    ))}
+                </select>
+                <input
+                  className="field w-28"
+                  type="number"
+                  min="1"
+                  required
+                  value={it.quantity}
+                  onChange={(e) => setItem(idx, { quantity: e.target.value })}
+                />
+                {form.items.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn-ghost hover:text-rose-600"
+                    onClick={() => removeItem(idx)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                )}
+              </div>
+            ))}
+            {form.items.length < pricedProducts(form.supplierId).length && (
+              <button
+                type="button"
+                className="text-xs font-extrabold text-teal-700 hover:underline"
+                onClick={addItem}
+              >
+                + إضافة صنف
+              </button>
+            )}
+          </div>
+
+          <FormField label="ملاحظات">
+            <textarea
+              maxLength={300}
+              className="field min-h-20"
+              value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </FormField>
+          {formError && <p className="text-sm text-rose-600">{formError}</p>}
+          <div className="flex gap-2">
+            <button className="btn-primary flex-1">إرسال للموافقة</button>
+            <button
+              type="button"
+              className="rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-600"
+              onClick={() => save(false)}
+            >
+              حفظ كمسودة
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* موافقة */}
+      <Modal
+        open={!!approving}
+        onClose={() => setApproving(null)}
+        title={`الموافقة على PR-${approving?.purchaseRequestId}`}
+        subtitle="سيتم إنشاء أمر شراء بأسعار المورد الحالية."
+      >
+        <div className="space-y-4">
+          <FormField label="مخزن الاستلام" required>
+            <select
+              className="field"
+              value={warehouseId}
+              onChange={(e) => setWarehouseId(e.target.value)}
+            >
+              {app.warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <button className="btn-primary w-full" onClick={confirmApprove}>
+            موافقة وإنشاء أمر الشراء
+          </button>
+        </div>
+      </Modal>
+
+      {/* رفض */}
+      <Modal
+        open={!!rejecting}
+        onClose={() => setRejecting(null)}
+        title={`رفض الطلب PR-${rejecting?.purchaseRequestId}`}
+      >
+        <form onSubmit={confirmReject} className="space-y-4">
+          <FormField label="سبب الرفض" required>
+            <textarea
+              required
+              maxLength={300}
+              className="field min-h-24"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </FormField>
+          <button className="btn-primary w-full">تأكيد الرفض</button>
+        </form>
+      </Modal>
+    </>
+  );
+}
