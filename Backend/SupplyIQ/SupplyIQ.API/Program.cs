@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using SupplyIQ.API.Data;
+using SupplyIQ.API.Data.Purchasing; // Team 2
 using SupplyIQ.API.Entities;
 using SupplyIQ.API.Entities.Enums;
 using SupplyIQ.API.Services;
@@ -224,6 +225,7 @@ await DbSeeder.SeedRolesAsync(app.Services);
 if (app.Environment.IsDevelopment())
 {
     await DbSeeder.SeedDemoDataAsync(app.Services);
+    await PurchasingSeeder.SeedPurchasingDemoDataAsync(app.Services); // Team 2
 }
 
 app.Run();
