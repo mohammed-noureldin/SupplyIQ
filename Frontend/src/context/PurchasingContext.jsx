@@ -8,6 +8,7 @@ import {
 } from "react";
 import seed from "../data/purchasing.json";
 import { useApp } from "./AppContext";
+import { uid } from "../lib/utils";
 
 const KEY = "supplyiq_purchasing_v1";
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -18,7 +19,7 @@ const nextId = (rows, key) => rows.reduce((m, r) => Math.max(m, r[key]), 0) + 1;
 const PurchasingContext = createContext(null);
 
 export function PurchasingProvider({ children }) {
-  const { tenantId, tenantData: app, user } = useApp();
+  const { tenantId, tenantData: app, user, mutate: mutateApp } = useApp();
 
   const [db, setDb] = useState(() => {
     try {
@@ -359,10 +360,151 @@ export function PurchasingProvider({ children }) {
     return ok();
   };
 
+  /* ---------------- أوامر الشراء والاستلام ---------------- */
+
+  const canReceive = ["Manager", "WarehouseKeeper"].includes(user?.role);
+  const canCancelOrder = ["Manager", "PurchasingOfficer"].includes(user?.role);
+
+  const cancelOrder = (id) => {
+    if (!canCancelOrder)
+      return fail("إلغاء أمر الشراء متاح للمدير ومسؤول المشتريات فقط", 403);
+    const po = data.purchaseOrders.find((o) => o.purchaseOrderId === id);
+    if (!po) return fail("أمر الشراء غير موجود", 404);
+    if (po.status === "FullyReceived" || po.status === "Cancelled")
+      return fail("لا يمكن إلغاء هذا الأمر");
+    mutate((d) => {
+      d.purchaseOrders.find(
+        (o) => o.purchaseOrderId === id && o.companyId === tenantId,
+      ).status = "Cancelled";
+    });
+    return ok();
+  };
+
+  // input.lines: [{ purchaseOrderItemId, receivedQty, damagedQty }]
+  const receiveOrder = (id, { notes, lines: input }) => {
+    if (!canReceive) return fail("الاستلام متاح للمدير وأمين المخزن فقط", 403);
+    const po = data.purchaseOrders.find((o) => o.purchaseOrderId === id);
+    if (!po) return fail("أمر الشراء غير موجود", 404);
+    if (po.status === "FullyReceived" || po.status === "Cancelled")
+      return fail("حالة أمر الشراء لا تسمح بالاستلام");
+
+    const lines = [];
+    for (const l of input) {
+      const received = Number(l.receivedQty || 0);
+      const damaged = Number(l.damagedQty || 0);
+      if (received === 0 && damaged === 0) continue;
+      const item = data.purchaseOrderItems.find(
+        (i) =>
+          i.purchaseOrderItemId === l.purchaseOrderItemId &&
+          i.purchaseOrderId === id,
+      );
+      if (!item) return fail("صنف الأمر غير موجود", 404);
+      if (
+        !Number.isInteger(received) ||
+        !Number.isInteger(damaged) ||
+        received <= 0 ||
+        damaged < 0
+      )
+        return fail("الكميات يجب أن تكون أرقاماً صحيحة، والمستلم أكبر من صفر");
+      if (damaged > received) return fail("الكمية التالفة لا تزيد عن المستلمة");
+      if (item.receivedQty + received > item.orderedQty)
+        return fail(
+          `الكمية المتبقية من هذا الصنف ${item.orderedQty - item.receivedQty} فقط`,
+        );
+      lines.push({
+        item,
+        received,
+        damaged,
+        good: received - damaged,
+        movementId: uid(),
+      });
+    }
+    if (!lines.length) return fail("أدخل كمية مستلمة لصنف واحد على الأقل");
+
+    // زيادة المخزون: بتمثل IStockService.RecordInAsync في الباك
+    mutateApp((d) => {
+      lines.forEach((l) => {
+        if (l.good <= 0) return;
+        let b = d.inventoryBalances.find(
+          (x) =>
+            x.tenantId === tenantId &&
+            x.productId === l.item.productId &&
+            x.warehouseId === po.warehouseId,
+        );
+        if (!b) {
+          b = {
+            id: uid(),
+            tenantId,
+            productId: l.item.productId,
+            warehouseId: po.warehouseId,
+            quantity: 0,
+          };
+          d.inventoryBalances.push(b);
+        }
+        b.quantity += l.good;
+        d.stockMovements.unshift({
+          id: l.movementId,
+          tenantId,
+          productId: l.item.productId,
+          type: "IN",
+          quantity: l.good,
+          fromWarehouseId: null,
+          toWarehouseId: po.warehouseId,
+          purchaseOrderId: po.purchaseOrderId,
+          createdByUserId: user.id,
+          createdAt: new Date().toISOString(),
+          note: `استلام أمر شراء PO-${po.purchaseOrderId}`,
+        });
+      });
+    });
+
+    mutate((d) => {
+      const grId = nextId(d.goodsReceipts, "goodsReceiptId");
+      d.goodsReceipts.push({
+        goodsReceiptId: grId,
+        companyId: tenantId,
+        purchaseOrderId: id,
+        receivedByUserId: user.id,
+        receivedAt: new Date().toISOString(),
+        notes: notes?.trim() || null,
+      });
+      lines.forEach((l) => {
+        d.goodsReceiptItems.push({
+          goodsReceiptItemId: nextId(d.goodsReceiptItems, "goodsReceiptItemId"),
+          companyId: tenantId,
+          goodsReceiptId: grId,
+          purchaseOrderItemId: l.item.purchaseOrderItemId,
+          receivedQty: l.received,
+          damagedQty: l.damaged,
+          stockMovementId: l.good > 0 ? l.movementId : null,
+        });
+        const it = d.purchaseOrderItems.find(
+          (x) =>
+            x.purchaseOrderItemId === l.item.purchaseOrderItemId &&
+            x.companyId === tenantId,
+        );
+        it.receivedQty += l.received;
+        it.damagedQty += l.damaged;
+      });
+      const order = d.purchaseOrders.find(
+        (o) => o.purchaseOrderId === id && o.companyId === tenantId,
+      );
+      const full = d.purchaseOrderItems
+        .filter((x) => x.purchaseOrderId === id)
+        .every((x) => x.receivedQty === x.orderedQty);
+      order.status = full ? "FullyReceived" : "PartiallyReceived";
+      if (full)
+        order.actualDeliveryDate = new Date().toISOString().slice(0, 10);
+    });
+    return ok();
+  };
+
   const value = {
     data,
     mutate,
     canCreateRequest,
+    canReceive,
+    canCancelOrder,
     addSupplier,
     updateSupplier,
     setSupplierActive,
@@ -373,6 +515,8 @@ export function PurchasingProvider({ children }) {
     submitRequest,
     rejectRequest,
     approveRequest,
+    receiveOrder,
+    cancelOrder,
   };
   return (
     <PurchasingContext.Provider value={value}>
