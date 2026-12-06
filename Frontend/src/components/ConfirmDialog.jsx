@@ -1,0 +1,2 @@
+import Modal from './Modal'
+export default function ConfirmDialog({open,onClose,onConfirm,title='تأكيد العملية',message='هل أنت متأكد من تنفيذ هذه العملية؟'}){return <Modal open={open} onClose={onClose} title={title}><p className="text-sm leading-7 text-slate-600">{message}</p><div className="mt-6 flex gap-2"><button className="btn-danger" onClick={onConfirm}>تأكيد</button><button className="btn-secondary" onClick={onClose}>إلغاء</button></div></Modal>}

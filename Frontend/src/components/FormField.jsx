@@ -1,0 +1,1 @@
+export default function FormField({label,children,required=false}){return <label className="block"><span className="mb-2 block text-sm font-bold text-slate-700">{label}{required&&<span className="mr-1 text-rose-500">*</span>}</span>{children}</label>}
