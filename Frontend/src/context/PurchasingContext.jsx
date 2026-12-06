@@ -499,12 +499,208 @@ export function PurchasingProvider({ children }) {
     return ok();
   };
 
+  /* ---------------- التوصيات ---------------- */
+
+  const isManager = user?.role === "Manager";
+  const canGenerate = ["Manager", "PurchasingOfficer"].includes(user?.role);
+
+  const computeCandidates = () => {
+    const since = Date.now() - 30 * 86400000;
+    return app.products
+      .filter((p) => p.isActive)
+      .map((p) => {
+        const stock = app.inventoryBalances
+          .filter((b) => b.productId === p.id)
+          .reduce((a, b) => a + b.quantity, 0);
+        const used = app.stockMovements
+          .filter(
+            (m) =>
+              m.productId === p.id &&
+              m.type === "OUT" &&
+              new Date(m.createdAt).getTime() >= since,
+          )
+          .reduce((a, m) => a + m.quantity, 0);
+        const avg = used / 30;
+        const days = avg > 0 ? stock / avg : null;
+
+        const offers = data.supplierProducts.filter(
+          (x) =>
+            x.productId === p.id &&
+            data.suppliers.some(
+              (s) => s.supplierId === x.supplierId && s.isActive,
+            ),
+        );
+        if (!offers.length) return null;
+        const minCost = Math.min(...offers.map((o) => o.unitCost));
+        const ranked = offers
+          .map((o) => {
+            const st = supplierStats(o.supplierId);
+            const parts = [{ w: 0.5, v: minCost / o.unitCost }];
+            if (st.onTime !== null) parts.push({ w: 0.3, v: st.onTime / 100 });
+            if (st.defect !== null)
+              parts.push({ w: 0.2, v: 1 - Math.min(st.defect / 100, 1) });
+            const score =
+              (parts.reduce((a, x) => a + x.w * x.v, 0) /
+                parts.reduce((a, x) => a + x.w, 0)) *
+              100;
+            return { offer: o, score: Math.round(score * 100) / 100 };
+          })
+          .sort(
+            (a, b) =>
+              b.score - a.score || a.offer.leadTimeDays - b.offer.leadTimeDays,
+          );
+        const best = ranked[0];
+
+        const lowStock = stock <= p.reorderLevel;
+        const nearStockout = days !== null && days < best.offer.leadTimeDays;
+        if (!lowStock && !nearStockout) return null;
+
+        const qty = Math.max(
+          1,
+          Math.ceil(
+            p.reorderLevel + avg * (best.offer.leadTimeDays + 7) - stock,
+          ),
+        );
+        const reason = nearStockout
+          ? `الرصيد ${stock} يكفي ${days.toFixed(1)} يوماً فقط، أقل من مدة التوريد (${best.offer.leadTimeDays} أيام)`
+          : `الرصيد ${stock} أقل من أو يساوي حد إعادة الطلب (${p.reorderLevel})`;
+        return {
+          productId: p.id,
+          suggestedQuantity: qty,
+          suggestedSupplierId: best.offer.supplierId,
+          avgDailyUsage: Math.round(avg * 100) / 100,
+          daysUntilStockout: days === null ? null : Math.round(days * 10) / 10,
+          supplierScore: best.score,
+          reason: reason.slice(0, 300),
+        };
+      })
+      .filter(Boolean);
+  };
+
+  const generateRecommendations = () => {
+    if (!canGenerate)
+      return fail("تحديث التوصيات متاح للمدير ومسؤول المشتريات فقط", 403);
+    const fresh = computeCandidates().filter(
+      (c) =>
+        !data.recommendations.some(
+          (r) => r.productId === c.productId && r.status === "Open",
+        ),
+    );
+    mutate((d) =>
+      fresh.forEach((c) =>
+        d.recommendations.push({
+          recommendationId: nextId(d.recommendations, "recommendationId"),
+          companyId: tenantId,
+          ...c,
+          status: "Open",
+          createdAt: new Date().toISOString(),
+        }),
+      ),
+    );
+    return { ok: true, created: fresh.length };
+  };
+
+  // اعتماد التوصية: طلب شراء Approved مباشرة (المدير هو اللي قرر) + أمر الشراء
+  const approveRecommendation = (id, warehouseId) => {
+    if (!isManager) return fail("اعتماد التوصيات متاح للمدير فقط", 403);
+    const rec = data.recommendations.find((r) => r.recommendationId === id);
+    if (!rec) return fail("التوصية غير موجودة", 404);
+    if (rec.status !== "Open") return fail("التوصية ليست مفتوحة");
+    if (data.purchaseRequests.some((r) => r.recommendationId === id))
+      return fail("تم إنشاء طلب شراء لهذه التوصية بالفعل", 409);
+    const wid = Number(warehouseId);
+    if (!app.warehouses.some((w) => w.id === wid))
+      return fail("مخزن الاستلام غير موجود", 404);
+    const sup = data.suppliers.find(
+      (s) => s.supplierId === rec.suggestedSupplierId && s.isActive,
+    );
+    if (!sup) return fail("المورد المقترح غير متاح", 404);
+    const price = data.supplierProducts.find(
+      (x) => x.supplierId === sup.supplierId && x.productId === rec.productId,
+    );
+    if (!price) return fail("سعر المورد غير مسجّل لهذا المنتج");
+    const now = new Date();
+    const expected = new Date(now);
+    expected.setDate(expected.getDate() + price.leadTimeDays);
+    const day = (dt) => dt.toISOString().slice(0, 10);
+    mutate((d) => {
+      d.recommendations.find(
+        (r) => r.recommendationId === id && r.companyId === tenantId,
+      ).status = "Approved";
+      const prId = nextId(d.purchaseRequests, "purchaseRequestId");
+      d.purchaseRequests.push({
+        purchaseRequestId: prId,
+        companyId: tenantId,
+        supplierId: sup.supplierId,
+        recommendationId: id,
+        status: "Approved",
+        notes: "من توصية النظام",
+        rejectionReason: null,
+        createdByUserId: user.id,
+        decidedByUserId: user.id,
+        createdAt: now.toISOString(),
+        decidedAt: now.toISOString(),
+      });
+      d.purchaseRequestItems.push({
+        purchaseRequestItemId: nextId(
+          d.purchaseRequestItems,
+          "purchaseRequestItemId",
+        ),
+        companyId: tenantId,
+        purchaseRequestId: prId,
+        productId: rec.productId,
+        quantity: rec.suggestedQuantity,
+      });
+      const poId = nextId(d.purchaseOrders, "purchaseOrderId");
+      d.purchaseOrders.push({
+        purchaseOrderId: poId,
+        companyId: tenantId,
+        purchaseRequestId: prId,
+        supplierId: sup.supplierId,
+        warehouseId: wid,
+        orderDate: day(now),
+        expectedDeliveryDate: day(expected),
+        actualDeliveryDate: null,
+        status: "Sent",
+        createdByUserId: user.id,
+      });
+      d.purchaseOrderItems.push({
+        purchaseOrderItemId: nextId(
+          d.purchaseOrderItems,
+          "purchaseOrderItemId",
+        ),
+        companyId: tenantId,
+        purchaseOrderId: poId,
+        productId: rec.productId,
+        orderedQty: rec.suggestedQuantity,
+        receivedQty: 0,
+        damagedQty: 0,
+        unitCost: price.unitCost,
+      });
+    });
+    return ok();
+  };
+
+  const dismissRecommendation = (id) => {
+    if (!isManager) return fail("تجاهل التوصيات متاح للمدير فقط", 403);
+    const rec = data.recommendations.find((r) => r.recommendationId === id);
+    if (!rec) return fail("التوصية غير موجودة", 404);
+    if (rec.status !== "Open") return fail("التوصية ليست مفتوحة");
+    mutate((d) => {
+      d.recommendations.find(
+        (r) => r.recommendationId === id && r.companyId === tenantId,
+      ).status = "Dismissed";
+    });
+    return ok();
+  };
+
   const value = {
     data,
     mutate,
     canCreateRequest,
     canReceive,
     canCancelOrder,
+    canGenerate,
     addSupplier,
     updateSupplier,
     setSupplierActive,
@@ -517,6 +713,9 @@ export function PurchasingProvider({ children }) {
     approveRequest,
     receiveOrder,
     cancelOrder,
+    generateRecommendations,
+    approveRecommendation,
+    dismissRecommendation,
   };
   return (
     <PurchasingContext.Provider value={value}>
