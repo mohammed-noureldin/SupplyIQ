@@ -41,4 +41,19 @@ public class UsersController : ControllerBase
 
         return Ok(result.Data);
     }
+
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> UpdateUserStatus(
+        int id,
+        [FromBody] UpdateUserStatusDto dto,
+        CancellationToken ct = default)
+    {
+        var result = await _userService.UpdateUserStatusAsync(id, dto, ct);
+        if (!result.Succeeded)
+        {
+            return StatusCode(result.StatusCode, new { message = result.ErrorMessage, errors = result.Errors });
+        }
+
+        return Ok(result.Data);
+    }
 }

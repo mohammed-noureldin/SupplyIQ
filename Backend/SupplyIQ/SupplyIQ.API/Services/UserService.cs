@@ -183,4 +183,66 @@ public class UserService : IUserService
 
         return ServiceResult<PagedResult<UserResponseDto>>.Success(result, statusCode: 200);
     }
+
+    public async Task<ServiceResult<UserResponseDto>> UpdateUserStatusAsync(
+        int userId,
+        UpdateUserStatusDto dto,
+        CancellationToken ct = default)
+    {
+        var companyId = _tenantProvider.GetCompanyId();
+        var currentUserId = _tenantProvider.GetUserId();
+        if (!companyId.HasValue || !currentUserId.HasValue)
+        {
+            return ServiceResult<UserResponseDto>.Failure(
+                "Tenant context or user identity is missing from authentication token.",
+                statusCode: 401);
+        }
+
+        if (userId == currentUserId.Value && !dto.IsActive)
+        {
+            return ServiceResult<UserResponseDto>.Failure(
+                "You cannot deactivate your own account.",
+                statusCode: 400);
+        }
+
+        var targetUser = await _dbContext.Users
+            .FirstOrDefaultAsync(u => u.Id == userId && u.CompanyId == companyId.Value, ct);
+
+        if (targetUser is null)
+        {
+            return ServiceResult<UserResponseDto>.Failure(
+                $"User {userId} was not found.",
+                statusCode: 404);
+        }
+
+        var roles = await _dbContext.UserRoles
+            .Where(ur => ur.UserId == targetUser.Id)
+            .Join(_dbContext.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => r.Name)
+            .Where(name => name != null)
+            .Select(name => name!)
+            .ToListAsync(ct);
+
+        if (!dto.IsActive && roles.Any(r => string.Equals(r, AppRoles.Manager, StringComparison.Ordinal)))
+        {
+            return ServiceResult<UserResponseDto>.Failure(
+                "Manager accounts cannot be deactivated.",
+                statusCode: 403);
+        }
+
+        targetUser.IsActive = dto.IsActive;
+        await _dbContext.SaveChangesAsync(ct);
+
+        var response = new UserResponseDto
+        {
+            Id = targetUser.Id,
+            CompanyId = targetUser.CompanyId,
+            FullName = targetUser.FullName,
+            Email = targetUser.Email ?? string.Empty,
+            Role = roles.FirstOrDefault() ?? string.Empty,
+            IsActive = targetUser.IsActive,
+            CreatedAt = targetUser.CreatedAt
+        };
+
+        return ServiceResult<UserResponseDto>.Success(response, statusCode: 200);
+    }
 }
