@@ -401,6 +401,467 @@ namespace SupplyIQ.API.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.GoodsReceipt", b =>
+                {
+                    b.Property<int>("GoodsReceiptId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GoodsReceiptId"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("PurchaseOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int>("ReceivedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("GoodsReceiptId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("PurchaseOrderId");
+
+                    b.HasIndex("ReceivedByUserId");
+
+                    b.ToTable("GoodsReceipts", (string)null);
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.GoodsReceiptItem", b =>
+                {
+                    b.Property<int>("GoodsReceiptItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GoodsReceiptItemId"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DamagedQty")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("GoodsReceiptId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PurchaseOrderItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReceivedQty")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StockMovementId")
+                        .HasColumnType("int");
+
+                    b.HasKey("GoodsReceiptItemId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("GoodsReceiptId");
+
+                    b.HasIndex("PurchaseOrderItemId");
+
+                    b.HasIndex("StockMovementId")
+                        .IsUnique()
+                        .HasFilter("[StockMovementId] IS NOT NULL");
+
+                    b.ToTable("GoodsReceiptItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GoodsReceiptItems_DamagedQty_LteReceived", "[DamagedQty] <= [ReceivedQty]");
+
+                            t.HasCheckConstraint("CK_GoodsReceiptItems_DamagedQty_NonNegative", "[DamagedQty] >= 0");
+
+                            t.HasCheckConstraint("CK_GoodsReceiptItems_ReceivedQty_Positive", "[ReceivedQty] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseOrder", b =>
+                {
+                    b.Property<int>("PurchaseOrderId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PurchaseOrderId"));
+
+                    b.Property<DateOnly?>("ActualDeliveryDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ExpectedDeliveryDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("OrderDate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int>("PurchaseRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Sent");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WarehouseId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PurchaseOrderId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("PurchaseRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("CompanyId", "Status");
+
+                    b.HasIndex("SupplierId", "Status");
+
+                    b.ToTable("PurchaseOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PurchaseOrders_Status_Valid", "[Status] IN ('Sent', 'PartiallyReceived', 'FullyReceived', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseOrderItem", b =>
+                {
+                    b.Property<int>("PurchaseOrderItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PurchaseOrderItemId"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DamagedQty")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("OrderedQty")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PurchaseOrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReceivedQty")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<decimal>("UnitCost")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("PurchaseOrderItemId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("PurchaseOrderId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("PurchaseOrderItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PurchaseOrderItems_DamagedQty_LteReceived", "[DamagedQty] <= [ReceivedQty]");
+
+                            t.HasCheckConstraint("CK_PurchaseOrderItems_DamagedQty_NonNegative", "[DamagedQty] >= 0");
+
+                            t.HasCheckConstraint("CK_PurchaseOrderItems_OrderedQty_Positive", "[OrderedQty] > 0");
+
+                            t.HasCheckConstraint("CK_PurchaseOrderItems_ReceivedQty_LteOrdered", "[ReceivedQty] <= [OrderedQty]");
+
+                            t.HasCheckConstraint("CK_PurchaseOrderItems_ReceivedQty_NonNegative", "[ReceivedQty] >= 0");
+
+                            t.HasCheckConstraint("CK_PurchaseOrderItems_UnitCost_Positive", "[UnitCost] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseRequest", b =>
+                {
+                    b.Property<int>("PurchaseRequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PurchaseRequestId"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("RecommendationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Draft");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PurchaseRequestId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("RecommendationId")
+                        .IsUnique()
+                        .HasFilter("[RecommendationId] IS NOT NULL");
+
+                    b.HasIndex("SupplierId");
+
+                    b.HasIndex("CompanyId", "Status");
+
+                    b.ToTable("PurchaseRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PurchaseRequests_Status_Valid", "[Status] IN ('Draft', 'PendingApproval', 'Approved', 'Rejected')");
+                        });
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseRequestItem", b =>
+                {
+                    b.Property<int>("PurchaseRequestItemId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PurchaseRequestItemId"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PurchaseRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.HasKey("PurchaseRequestItemId");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("PurchaseRequestId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("PurchaseRequestItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PurchaseRequestItems_Quantity_Positive", "[Quantity] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.Recommendation", b =>
+                {
+                    b.Property<int>("RecommendationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RecommendationId"));
+
+                    b.Property<decimal>("AvgDailyUsage")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<decimal>("DaysUntilStockout")
+                        .HasColumnType("decimal(9,1)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Open");
+
+                    b.Property<int>("SuggestedQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("SuggestedSupplierId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("SupplierScore")
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("RecommendationId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("SuggestedSupplierId");
+
+                    b.HasIndex("CompanyId", "ProductId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'Open'");
+
+                    b.HasIndex("CompanyId", "Status");
+
+                    b.ToTable("Recommendations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Recommendations_AvgDailyUsage_NonNegative", "[AvgDailyUsage] >= 0");
+
+                            t.HasCheckConstraint("CK_Recommendations_DaysUntilStockout_NonNegative", "[DaysUntilStockout] >= 0");
+
+                            t.HasCheckConstraint("CK_Recommendations_Status_Valid", "[Status] IN ('Open', 'Approved', 'Dismissed')");
+
+                            t.HasCheckConstraint("CK_Recommendations_SuggestedQuantity_Positive", "[SuggestedQuantity] > 0");
+
+                            t.HasCheckConstraint("CK_Recommendations_SupplierScore_Range", "[SupplierScore] >= 0 AND [SupplierScore] <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.Supplier", b =>
+                {
+                    b.Property<int>("SupplierId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SupplierId"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("SupplierId");
+
+                    b.HasIndex("CompanyId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Suppliers", (string)null);
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.SupplierProduct", b =>
+                {
+                    b.Property<int>("SupplierProductId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SupplierProductId"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LeadTimeDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("UnitCost")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("SupplierProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("CompanyId", "ProductId");
+
+                    b.HasIndex("SupplierId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("SupplierProducts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SupplierProducts_LeadTimeDays_NonNegative", "[LeadTimeDays] >= 0");
+
+                            t.HasCheckConstraint("CK_SupplierProducts_UnitCost_Positive", "[UnitCost] > 0");
+                        });
+                });
+
             modelBuilder.Entity("SupplyIQ.API.Entities.StockBalance", b =>
                 {
                     b.Property<int>("StockBalanceId")
@@ -643,6 +1104,269 @@ namespace SupplyIQ.API.Migrations
                     b.Navigation("Company");
                 });
 
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.GoodsReceipt", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.PurchaseOrder", "PurchaseOrder")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.ApplicationUser", "ReceivedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReceivedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("PurchaseOrder");
+
+                    b.Navigation("ReceivedByUser");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.GoodsReceiptItem", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.GoodsReceipt", "GoodsReceipt")
+                        .WithMany("Items")
+                        .HasForeignKey("GoodsReceiptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.PurchaseOrderItem", "PurchaseOrderItem")
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.StockMovement", "StockMovement")
+                        .WithOne()
+                        .HasForeignKey("SupplyIQ.API.Entities.Purchasing.GoodsReceiptItem", "StockMovementId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("GoodsReceipt");
+
+                    b.Navigation("PurchaseOrderItem");
+
+                    b.Navigation("StockMovement");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseOrder", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.PurchaseRequest", "PurchaseRequest")
+                        .WithOne()
+                        .HasForeignKey("SupplyIQ.API.Entities.Purchasing.PurchaseOrder", "PurchaseRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("PurchaseRequest");
+
+                    b.Navigation("Supplier");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseOrderItem", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.PurchaseOrder", "PurchaseOrder")
+                        .WithMany("Items")
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("PurchaseOrder");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseRequest", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.ApplicationUser", "DecidedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.Recommendation", "Recommendation")
+                        .WithMany()
+                        .HasForeignKey("RecommendationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("DecidedByUser");
+
+                    b.Navigation("Recommendation");
+
+                    b.Navigation("Supplier");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseRequestItem", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.PurchaseRequest", "PurchaseRequest")
+                        .WithMany("Items")
+                        .HasForeignKey("PurchaseRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("PurchaseRequest");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.Recommendation", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.Supplier", "SuggestedSupplier")
+                        .WithMany()
+                        .HasForeignKey("SuggestedSupplierId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("SuggestedSupplier");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.Supplier", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.SupplierProduct", b =>
+                {
+                    b.HasOne("SupplyIQ.API.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SupplyIQ.API.Entities.Purchasing.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Product");
+
+                    b.Navigation("Supplier");
+                });
+
             modelBuilder.Entity("SupplyIQ.API.Entities.StockBalance", b =>
                 {
                     b.HasOne("SupplyIQ.API.Entities.Company", "Company")
@@ -735,6 +1459,21 @@ namespace SupplyIQ.API.Migrations
             modelBuilder.Entity("SupplyIQ.API.Entities.Product", b =>
                 {
                     b.Navigation("StockBalances");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.GoodsReceipt", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseOrder", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("SupplyIQ.API.Entities.Purchasing.PurchaseRequest", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("SupplyIQ.API.Entities.Warehouse", b =>
