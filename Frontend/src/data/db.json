@@ -1,0 +1,509 @@
+{
+  "tenants": [
+    {
+      "id": 1,
+      "name": "شركة النور للتوريدات",
+      "createdAt": "2026-10-01T08:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "name": "شركة تجريبية أخرى",
+      "createdAt": "2026-10-10T08:00:00.000Z"
+    }
+  ],
+  "users": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "fullName": "مدير النظام",
+      "username": "admin",
+      "email": "admin@supplyiq.local",
+      "demoPassword": "1234",
+      "role": "Manager",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "fullName": "مسؤول المشتريات",
+      "username": "purchasing",
+      "email": "purchasing@supplyiq.local",
+      "demoPassword": "1234",
+      "role": "PurchasingOfficer",
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "fullName": "أمين المخزن",
+      "username": "keeper",
+      "email": "keeper@supplyiq.local",
+      "demoPassword": "1234",
+      "role": "WarehouseKeeper",
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "tenantId": 2,
+      "fullName": "مدير الشركة التجريبية",
+      "username": "admin2",
+      "email": "admin2@supplyiq.local",
+      "demoPassword": "1234",
+      "role": "Manager",
+      "isActive": true
+    }
+  ],
+  "categories": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "name": "ورقيات",
+      "description": "الورق ومستلزمات الطباعة"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "name": "أدوات مكتبية",
+      "description": "الأدوات المكتبية اليومية"
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "name": "نظافة",
+      "description": "مواد وأدوات النظافة"
+    },
+    {
+      "id": 4,
+      "tenantId": 1,
+      "name": "أحبار وطباعة",
+      "description": "أحبار وملحقات الطابعات"
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "categoryId": 1,
+      "name": "ورق تصوير A4",
+      "sku": "PAP-A4-001",
+      "unit": "علبة",
+      "unitPrice": 185,
+      "reorderLevel": 100,
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "categoryId": 1,
+      "name": "ورق تصوير A3",
+      "sku": "PAP-A3-002",
+      "unit": "علبة",
+      "unitPrice": 320,
+      "reorderLevel": 35,
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "categoryId": 2,
+      "name": "أقلام جاف أزرق",
+      "sku": "PEN-BL-003",
+      "unit": "دستة",
+      "unitPrice": 48,
+      "reorderLevel": 50,
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "tenantId": 1,
+      "categoryId": 3,
+      "name": "منظف أرضيات 1 لتر",
+      "sku": "CLN-FL-004",
+      "unit": "زجاجة",
+      "unitPrice": 42,
+      "reorderLevel": 40,
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "tenantId": 1,
+      "categoryId": 4,
+      "name": "تونر طابعة أسود",
+      "sku": "TON-BK-005",
+      "unit": "قطعة",
+      "unitPrice": 690,
+      "reorderLevel": 15,
+      "isActive": true
+    },
+    {
+      "id": 6,
+      "tenantId": 1,
+      "categoryId": 2,
+      "name": "دباسة متوسطة",
+      "sku": "STA-ST-006",
+      "unit": "قطعة",
+      "unitPrice": 95,
+      "reorderLevel": 12,
+      "isActive": true
+    },
+    {
+      "id": 7,
+      "tenantId": 1,
+      "categoryId": 1,
+      "name": "ورق ملون A4",
+      "sku": "PAP-CL-007",
+      "unit": "رزمة",
+      "unitPrice": 110,
+      "reorderLevel": 20,
+      "isActive": true
+    }
+  ],
+  "warehouses": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "name": "المخزن الرئيسي",
+      "location": "المقر الرئيسي - القاهرة"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "name": "مخزن الفرع",
+      "location": "فرع مدينة نصر"
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "name": "مخزن المرتجعات",
+      "location": "المقر الرئيسي"
+    }
+  ],
+  "inventoryBalances": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "productId": 1,
+      "warehouseId": 1,
+      "quantity": 65
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "productId": 1,
+      "warehouseId": 2,
+      "quantity": 22
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "productId": 2,
+      "warehouseId": 1,
+      "quantity": 48
+    },
+    {
+      "id": 4,
+      "tenantId": 1,
+      "productId": 2,
+      "warehouseId": 2,
+      "quantity": 12
+    },
+    {
+      "id": 5,
+      "tenantId": 1,
+      "productId": 3,
+      "warehouseId": 1,
+      "quantity": 120
+    },
+    {
+      "id": 6,
+      "tenantId": 1,
+      "productId": 3,
+      "warehouseId": 2,
+      "quantity": 38
+    },
+    {
+      "id": 7,
+      "tenantId": 1,
+      "productId": 4,
+      "warehouseId": 1,
+      "quantity": 18
+    },
+    {
+      "id": 8,
+      "tenantId": 1,
+      "productId": 4,
+      "warehouseId": 2,
+      "quantity": 9
+    },
+    {
+      "id": 9,
+      "tenantId": 1,
+      "productId": 5,
+      "warehouseId": 1,
+      "quantity": 7
+    },
+    {
+      "id": 10,
+      "tenantId": 1,
+      "productId": 5,
+      "warehouseId": 2,
+      "quantity": 5
+    },
+    {
+      "id": 11,
+      "tenantId": 1,
+      "productId": 6,
+      "warehouseId": 1,
+      "quantity": 28
+    },
+    {
+      "id": 12,
+      "tenantId": 1,
+      "productId": 7,
+      "warehouseId": 1,
+      "quantity": 42
+    }
+  ],
+  "stockMovements": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "productId": 1,
+      "type": "IN",
+      "quantity": 100,
+      "fromWarehouseId": null,
+      "toWarehouseId": 1,
+      "purchaseOrderId": null,
+      "createdByUserId": 1,
+      "createdAt": "2026-11-01T09:00:00.000Z",
+      "note": "رصيد افتتاحي"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "productId": 1,
+      "type": "OUT",
+      "quantity": 35,
+      "fromWarehouseId": 1,
+      "toWarehouseId": null,
+      "purchaseOrderId": null,
+      "createdByUserId": 3,
+      "createdAt": "2026-11-10T09:00:00.000Z",
+      "note": "صرف تشغيلي"
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "productId": 2,
+      "type": "IN",
+      "quantity": 60,
+      "fromWarehouseId": null,
+      "toWarehouseId": 1,
+      "purchaseOrderId": null,
+      "createdByUserId": 1,
+      "createdAt": "2026-11-05T09:00:00.000Z",
+      "note": "رصيد افتتاحي"
+    },
+    {
+      "id": 4,
+      "tenantId": 1,
+      "productId": 4,
+      "type": "OUT",
+      "quantity": 23,
+      "fromWarehouseId": 1,
+      "toWarehouseId": null,
+      "purchaseOrderId": null,
+      "createdByUserId": 3,
+      "createdAt": "2026-11-18T09:00:00.000Z",
+      "note": "صرف لقسم التشغيل"
+    },
+    {
+      "id": 5,
+      "tenantId": 1,
+      "productId": 5,
+      "type": "OUT",
+      "quantity": 18,
+      "fromWarehouseId": 1,
+      "toWarehouseId": null,
+      "purchaseOrderId": null,
+      "createdByUserId": 3,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "note": "صرف أحبار"
+    }
+  ],
+  "suppliers": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "name": "مؤسسة الإمداد الحديث",
+      "phone": "01012345678",
+      "email": "sales@modern-supply.test",
+      "onTimeRate": 94,
+      "defectRate": 1.5,
+      "notes": "مورد رئيسي للورقيات"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "name": "الشركة المتحدة للتجارة",
+      "phone": "01123456789",
+      "email": "orders@united-trade.test",
+      "onTimeRate": 88,
+      "defectRate": 2.2,
+      "notes": "أسعار تنافسية"
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "name": "النخبة للأدوات المكتبية",
+      "phone": "01234567890",
+      "email": "info@elite-office.test",
+      "onTimeRate": 97,
+      "defectRate": 0.8,
+      "notes": "توريد سريع"
+    }
+  ],
+  "supplierProducts": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "supplierId": 1,
+      "productId": 1,
+      "unitPrice": 172,
+      "leadTimeDays": 4
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "supplierId": 2,
+      "productId": 1,
+      "unitPrice": 168,
+      "leadTimeDays": 7
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "supplierId": 1,
+      "productId": 2,
+      "unitPrice": 300,
+      "leadTimeDays": 5
+    },
+    {
+      "id": 4,
+      "tenantId": 1,
+      "supplierId": 3,
+      "productId": 3,
+      "unitPrice": 42,
+      "leadTimeDays": 2
+    },
+    {
+      "id": 5,
+      "tenantId": 1,
+      "supplierId": 2,
+      "productId": 4,
+      "unitPrice": 37,
+      "leadTimeDays": 3
+    },
+    {
+      "id": 6,
+      "tenantId": 1,
+      "supplierId": 1,
+      "productId": 5,
+      "unitPrice": 640,
+      "leadTimeDays": 6
+    },
+    {
+      "id": 7,
+      "tenantId": 1,
+      "supplierId": 3,
+      "productId": 6,
+      "unitPrice": 82,
+      "leadTimeDays": 2
+    },
+    {
+      "id": 8,
+      "tenantId": 1,
+      "supplierId": 1,
+      "productId": 7,
+      "unitPrice": 98,
+      "leadTimeDays": 4
+    }
+  ],
+  "purchaseRequests": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "productId": 1,
+      "supplierId": 1,
+      "quantity": 120,
+      "status": "PendingApproval",
+      "createdByUserId": 2,
+      "decidedByUserId": null,
+      "createdAt": "2026-11-26T10:30:00.000Z",
+      "decidedAt": null,
+      "source": "Manual"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "productId": 5,
+      "supplierId": 1,
+      "quantity": 20,
+      "status": "Approved",
+      "createdByUserId": 2,
+      "decidedByUserId": 1,
+      "createdAt": "2026-11-22T10:30:00.000Z",
+      "decidedAt": "2026-11-22T12:00:00.000Z",
+      "source": "Manual"
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "productId": 4,
+      "supplierId": 2,
+      "quantity": 40,
+      "status": "Draft",
+      "createdByUserId": 2,
+      "decidedByUserId": null,
+      "createdAt": "2026-11-28T08:30:00.000Z",
+      "decidedAt": null,
+      "source": "Manual"
+    }
+  ],
+  "purchaseOrders": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "purchaseRequestId": 2,
+      "supplierId": 1,
+      "productId": 5,
+      "quantity": 20,
+      "receivedQuantity": 8,
+      "unitPrice": 640,
+      "status": "PartiallyReceived",
+      "createdAt": "2026-11-23T09:00:00.000Z"
+    }
+  ],
+  "recommendations": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "productId": 1,
+      "suggestedQuantity": 110,
+      "suggestedSupplierId": 2,
+      "reason": "المخزون الحالي 87 علبة، ومعدل الاستهلاك يشير إلى اقتراب النفاد قبل مدة التوريد",
+      "status": "Open",
+      "createdAt": "2026-11-28T09:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "productId": 5,
+      "suggestedQuantity": 18,
+      "suggestedSupplierId": 1,
+      "reason": "الرصيد أقل من حد إعادة الطلب",
+      "status": "Open",
+      "createdAt": "2026-11-28T09:30:00.000Z"
+    }
+  ]
+}

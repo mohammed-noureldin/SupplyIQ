@@ -1,0 +1,2 @@
+import { PackageOpen } from 'lucide-react'
+export default function EmptyState({title='لا توجد بيانات',description='ابدأ بإضافة أول سجل ليظهر هنا'}){return <div className="flex flex-col items-center justify-center py-14 text-center"><div className="rounded-2xl bg-slate-100 p-4 text-slate-400"><PackageOpen size={28}/></div><h3 className="mt-3 font-bold text-slate-700">{title}</h3><p className="mt-1 text-sm text-slate-400">{description}</p></div>}
