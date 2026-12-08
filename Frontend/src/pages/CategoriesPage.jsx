@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Edit3, Plus, Tags, Trash2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
@@ -6,4 +6,168 @@ import FormField from '../components/FormField'
 import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import { useApp } from '../context/AppContext'
-export default function CategoriesPage(){const {tenantData:db,add,update,remove}=useApp();const [open,setOpen]=useState(false);const [editing,setEditing]=useState(null);const [deleting,setDeleting]=useState(null);const [form,setForm]=useState({name:'',description:''});const start=c=>{setEditing(c||null);setForm(c?{name:c.name,description:c.description||''}:{name:'',description:''});setOpen(true)};const save=e=>{e.preventDefault();editing?update('categories',editing.id,form):add('categories',form);setOpen(false)};return <><PageHeader title="التصنيفات" description="تنظيم المنتجات في مجموعات لتسهيل البحث والتقارير." action={<button className="btn-primary flex items-center gap-2" onClick={()=>start()}><Plus size={18}/> تصنيف جديد</button>}/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{db.categories.map(c=><div key={c.id} className="card-shadow rounded-2xl border border-slate-100 bg-white p-5"><div className="flex items-start justify-between"><div className="rounded-2xl bg-teal-50 p-3 text-teal-700"><Tags size={22}/></div><div className="flex gap-1"><button className="btn-ghost" onClick={()=>start(c)}><Edit3 size={16}/></button><button className="btn-ghost hover:text-rose-600" onClick={()=>setDeleting(c)}><Trash2 size={16}/></button></div></div><h3 className="mt-4 font-extrabold text-slate-800">{c.name}</h3><p className="mt-1 min-h-6 text-sm text-slate-400">{c.description||'بدون وصف'}</p><div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">{db.products.filter(p=>p.categoryId===c.id).length} منتج</div></div>)}</div>{!db.categories.length&&<EmptyState/>}<Modal open={open} onClose={()=>setOpen(false)} title={editing?'تعديل التصنيف':'إضافة تصنيف'}><form onSubmit={save} className="space-y-4"><FormField label="اسم التصنيف" required><input required className="field" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></FormField><FormField label="الوصف"><textarea className="field min-h-24" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></FormField><button className="btn-primary">حفظ</button></form></Modal><ConfirmDialog open={!!deleting} onClose={()=>setDeleting(null)} title="حذف التصنيف" message="لا يمكن حذف تصنيف مرتبط بمنتجات. احذف أو انقل المنتجات أولاً." onConfirm={()=>{if(!db.products.some(p=>p.categoryId===deleting.id))remove('categories',deleting.id);setDeleting(null)}}/></>}
+import { api, getAllPages } from '../lib/api'
+
+const emptyForm = { name: '', description: '', isActive: true }
+
+export default function CategoriesPage() {
+  const { user } = useApp()
+  const isManager = user?.role === 'Manager'
+
+  const [categories, setCategories] = useState([])
+  const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [deleting, setDeleting] = useState(null)
+  const [form, setForm] = useState(emptyForm)
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const load = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [categoryList, productList] = await Promise.all([
+        getAllPages('/api/categories'),
+        getAllPages('/api/products'),
+      ])
+      setCategories(categoryList)
+      setProducts(productList)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  // عدد المنتجات في كل تصنيف، محسوب من قائمة المنتجات الحقيقية
+  const productCounts = useMemo(() => {
+    const counts = {}
+    for (const p of products) counts[p.categoryId] = (counts[p.categoryId] || 0) + 1
+    return counts
+  }, [products])
+
+  const start = (c) => {
+    setEditing(c || null)
+    setForm(c ? { name: c.name, description: c.description || '', isActive: c.isActive } : emptyForm)
+    setFormError('')
+    setOpen(true)
+  }
+
+  const save = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    setFormError('')
+    const body = {
+      name: form.name.trim(),
+      description: form.description.trim() || null,
+      isActive: form.isActive,
+    }
+    try {
+      if (editing) await api.put(`/api/categories/${editing.categoryId}`, body)
+      else await api.post('/api/categories', body)
+      setOpen(false)
+      setNotice(editing ? 'تم تعديل التصنيف' : 'تمت إضافة التصنيف')
+      load()
+    } catch (err) {
+      setFormError(err.status === 409
+        ? `فيه تصنيف بنفس الاسم «${body.name}» بالفعل في شركتك.`
+        : err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const confirmDelete = async () => {
+    const target = deleting
+    setDeleting(null)
+    setError('')
+    try {
+      await api.delete(`/api/categories/${target.categoryId}`)
+      setNotice('تم حذف التصنيف')
+      load()
+    } catch (err) {
+      // 409 معناها فيه منتجات واقفة على التصنيف ده
+      setError(err.status === 409
+        ? 'التصنيف ده عليه منتجات، فمينفعش يتحذف. غيّر تصنيف المنتجات الأول أو أوقف التصنيف.'
+        : err.message)
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="التصنيفات"
+        description="تنظيم المنتجات في مجموعات لتسهيل البحث والتقارير."
+        action={isManager && (
+          <button className="btn-primary flex items-center gap-2" onClick={() => start()}>
+            <Plus size={18} /> تصنيف جديد
+          </button>
+        )}
+      />
+
+      {error && <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
+      {notice && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">{notice}</div>}
+
+      {loading ? (
+        <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل التصنيفات...</p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {categories.map(c => (
+            <div key={c.categoryId} className="card-shadow rounded-2xl border border-slate-100 bg-white p-5">
+              <div className="flex items-start justify-between">
+                <div className="rounded-2xl bg-teal-50 p-3 text-teal-700"><Tags size={22} /></div>
+                {isManager && (
+                  <div className="flex gap-1">
+                    <button className="btn-ghost" title="تعديل" onClick={() => start(c)}><Edit3 size={16} /></button>
+                    <button className="btn-ghost hover:text-rose-600" title="حذف" onClick={() => setDeleting(c)}><Trash2 size={16} /></button>
+                  </div>
+                )}
+              </div>
+              <div className="mt-4 flex items-center gap-2">
+                <h3 className="font-extrabold text-slate-800">{c.name}</h3>
+                {!c.isActive && <span className="badge bg-slate-100 text-slate-500">موقوف</span>}
+              </div>
+              <p className="mt-1 min-h-6 text-sm text-slate-400">{c.description || 'بدون وصف'}</p>
+              <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                {productCounts[c.categoryId] || 0} منتج
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!loading && !categories.length && <EmptyState title="لا توجد تصنيفات" description="ابدأ بإضافة أول تصنيف قبل إضافة المنتجات." />}
+
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'تعديل التصنيف' : 'إضافة تصنيف'}>
+        <form onSubmit={save} className="space-y-4">
+          <FormField label="اسم التصنيف" required>
+            <input required maxLength={100} className="field" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+          </FormField>
+          <FormField label="الوصف">
+            <textarea maxLength={500} className="field min-h-24" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+          </FormField>
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} /> التصنيف نشط
+          </label>
+          {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
+          <button disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        title="حذف التصنيف"
+        message="لا يمكن حذف تصنيف مرتبط بمنتجات. احذف أو غيّر تصنيف المنتجات أولاً."
+        onConfirm={confirmDelete}
+      />
+    </>
+  )
+}

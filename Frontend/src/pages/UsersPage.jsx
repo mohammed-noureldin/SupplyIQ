@@ -1,9 +1,177 @@
-import { useState } from 'react'
-import { Edit3, Plus, Shield, Trash2, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Plus, Shield, UserRound } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
 import FormField from '../components/FormField'
-import ConfirmDialog from '../components/ConfirmDialog'
+import EmptyState from '../components/EmptyState'
 import { useApp } from '../context/AppContext'
-import { roleLabel } from '../lib/utils'
-export default function UsersPage(){const {tenantData:db,user,add,update,remove}=useApp();const [open,setOpen]=useState(false);const [editing,setEditing]=useState(null);const [deleting,setDeleting]=useState(null);const [form,setForm]=useState({fullName:'',username:'',email:'',demoPassword:'1234',role:'PurchasingOfficer',isActive:true});const start=u=>{setEditing(u||null);setForm(u?{...u}:{fullName:'',username:'',email:'',demoPassword:'1234',role:'PurchasingOfficer',isActive:true});setOpen(true)};const save=e=>{e.preventDefault();if(editing)update('users',editing.id,form);else add('users',form);setOpen(false)};return <><PageHeader title="إدارة المستخدمين" description="إضافة حسابات الشركة وتحديد الأدوار والصلاحيات." action={<button className="btn-primary flex items-center gap-2" onClick={()=>start()}><Plus size={18}/> مستخدم جديد</button>}/><div className="card-shadow overflow-hidden rounded-2xl border border-slate-100 bg-white"><div className="overflow-x-auto"><table className="w-full min-w-[750px] text-right"><thead className="table-head"><tr>{['المستخدم','اسم الدخول','البريد الإلكتروني','الدور','الحالة','إجراءات'].map(x=><th key={x} className="px-5 py-4">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-50">{db.users.map(u=><tr key={u.id} className="text-sm"><td className="px-5 py-4"><div className="flex items-center gap-3"><div className="rounded-xl bg-teal-50 p-2 text-teal-700"><UserRound size={18}/></div><b>{u.fullName}</b></div></td><td className="px-5 py-4 font-mono text-xs" dir="ltr">{u.username}</td><td className="px-5 py-4 text-slate-500" dir="ltr">{u.email}</td><td className="px-5 py-4"><span className="flex items-center gap-2 text-xs font-bold text-slate-600"><Shield size={14} className="text-teal-600"/>{roleLabel(u.role)}</span></td><td className="px-5 py-4"><span className={`badge ${u.isActive?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{u.isActive?'نشط':'موقوف'}</span></td><td className="px-5 py-4"><div className="flex gap-1"><button className="btn-ghost" onClick={()=>start(u)}><Edit3 size={16}/></button>{u.id!==user.id&&<button className="btn-ghost hover:text-rose-600" onClick={()=>setDeleting(u)}><Trash2 size={16}/></button>}</div></td></tr>)}</tbody></table></div></div><div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-xs leading-6 text-amber-900"><b>تنبيه أمني:</b> إدارة المستخدمين هنا تجريبية. كلمات المرور محفوظة كنص تجريبي في JSON/LocalStorage، ولا يجوز استخدام هذا الأسلوب في الإنتاج. يجب نقل الحسابات إلى ASP.NET Core Identity وتخزين PasswordHash فقط.</div><Modal open={open} onClose={()=>setOpen(false)} title={editing?'تعديل المستخدم':'إضافة مستخدم'}><form onSubmit={save} className="space-y-4"><FormField label="الاسم بالكامل" required><input required className="field" value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></FormField><div className="grid gap-4 sm:grid-cols-2"><FormField label="اسم المستخدم" required><input required className="field" value={form.username} onChange={e=>setForm({...form,username:e.target.value})}/></FormField><FormField label="البريد الإلكتروني" required><input required type="email" className="field" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></FormField></div><FormField label="كلمة المرور التجريبية"><input className="field" value={form.demoPassword} onChange={e=>setForm({...form,demoPassword:e.target.value})}/></FormField><FormField label="الدور"><select className="field" value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="Manager">مدير</option><option value="PurchasingOfficer">مسؤول مشتريات</option><option value="WarehouseKeeper">أمين مخزن</option></select></FormField><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={e=>setForm({...form,isActive:e.target.checked})}/> الحساب نشط</label><button className="btn-primary">حفظ المستخدم</button></form></Modal><ConfirmDialog open={!!deleting} onClose={()=>setDeleting(null)} title="حذف المستخدم" message={`هل تريد حذف المستخدم ${deleting?.fullName}؟`} onConfirm={()=>{remove('users',deleting.id);setDeleting(null)}}/></>}
+import { api, getAllPages } from '../lib/api'
+import { dateShort, roleLabel } from '../lib/utils'
+
+const emptyForm = { fullName: '', email: '', password: '', role: 'PurchasingOfficer' }
+
+export default function UsersPage() {
+  const { user } = useApp()
+
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(emptyForm)
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const load = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      setUsers(await getAllPages('/api/users'))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const save = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    setFormError('')
+    try {
+      await api.post('/api/users', {
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+      })
+      setOpen(false)
+      setNotice('تمت إضافة المستخدم')
+      load()
+    } catch (err) {
+      setFormError(err.status === 409
+        ? 'البريد الإلكتروني ده مستخدم بالفعل. جرّب بريد تاني.'
+        : err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleStatus = async (u) => {
+    setError('')
+    try {
+      await api.patch(`/api/users/${u.id}/status`, { isActive: !u.isActive })
+      load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  // السيرفر بيرفض إيقاف حساب المدير، وبيرفض إيقاف حسابك انت كمان
+  const canToggle = (u) => u.id !== user?.id && u.role !== 'Manager'
+
+  return (
+    <>
+      <PageHeader
+        title="إدارة المستخدمين"
+        description="إضافة حسابات الشركة وتحديد الأدوار والصلاحيات."
+        action={
+          <button className="btn-primary flex items-center gap-2" onClick={() => { setForm(emptyForm); setFormError(''); setOpen(true) }}>
+            <Plus size={18} /> مستخدم جديد
+          </button>
+        }
+      />
+
+      {error && <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
+      {notice && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">{notice}</div>}
+
+      <div className="card-shadow overflow-hidden rounded-2xl border border-slate-100 bg-white">
+        {loading ? (
+          <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل المستخدمين...</p>
+        ) : users.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[750px] text-right">
+              <thead className="table-head">
+                <tr>{['المستخدم', 'البريد الإلكتروني', 'الدور', 'تاريخ الإنشاء', 'الحالة', 'إجراء'].map(x => <th key={x} className="px-5 py-4">{x}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {users.map(u => (
+                  <tr key={u.id} className="text-sm">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-xl bg-teal-50 p-2 text-teal-700"><UserRound size={18} /></div>
+                        <b>{u.fullName}</b>
+                        {u.id === user?.id && <span className="badge bg-teal-50 text-teal-700">أنت</span>}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-slate-500" dir="ltr">{u.email}</td>
+                    <td className="px-5 py-4">
+                      <span className="flex items-center gap-2 text-xs font-bold text-slate-600">
+                        <Shield size={14} className="text-teal-600" />{roleLabel(u.role)}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-slate-500">{dateShort(u.createdAt)}</td>
+                    <td className="px-5 py-4">
+                      <span className={`badge ${u.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                        {u.isActive ? 'نشط' : 'موقوف'}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      {canToggle(u) ? (
+                        <button
+                          className={u.isActive ? 'btn-ghost text-rose-600' : 'btn-ghost text-emerald-700'}
+                          onClick={() => toggleStatus(u)}
+                        >
+                          {u.isActive ? 'إيقاف الحساب' : 'تفعيل الحساب'}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-400">
+                          {u.id === user?.id ? 'حسابك' : 'حساب مدير'}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState title="لا يوجد مستخدمون" description="أضف أول مستخدم للشركة." />
+        )}
+      </div>
+
+      <div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
+        <b>ملاحظة:</b> الـAPI بيسمح بإنشاء مستخدم وإيقافه/تفعيله بس. تعديل بيانات مستخدم موجود أو حذفه مش متاح في الـendpoints الحالية،
+        وكذلك إنشاء حساب مدير جديد — المدير بيتعمل وقت تسجيل الشركة.
+      </div>
+
+      <Modal open={open} onClose={() => setOpen(false)} title="إضافة مستخدم">
+        <form onSubmit={save} className="space-y-4">
+          <FormField label="الاسم بالكامل" required>
+            <input required maxLength={100} className="field" value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} />
+          </FormField>
+          <FormField label="البريد الإلكتروني" required>
+            <input required type="email" maxLength={256} className="field" dir="ltr" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
+          </FormField>
+          <FormField label="كلمة المرور" required>
+            <input required type="password" minLength={8} maxLength={100} className="field" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
+          </FormField>
+          <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-500">
+            كلمة المرور: 8 أحرف على الأقل، وفيها حرف كبير وحرف صغير ورقم.
+          </p>
+          <FormField label="الدور" required>
+            <select className="field" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
+              <option value="PurchasingOfficer">مسؤول مشتريات</option>
+              <option value="WarehouseKeeper">أمين مخزن</option>
+            </select>
+          </FormField>
+          {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
+          <button disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ المستخدم'}</button>
+        </form>
+      </Modal>
+    </>
+  )
+}
