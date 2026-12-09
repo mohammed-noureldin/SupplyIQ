@@ -3,6 +3,7 @@ using SupplyIQ.API.Common;
 using SupplyIQ.API.Data;
 using SupplyIQ.API.DTOs.Warehouses;
 using SupplyIQ.API.Entities;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -10,11 +11,16 @@ public class WarehouseService : IWarehouseService
 {
     private readonly AppDbContext _dbContext;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ILanguageContext _language;
 
-    public WarehouseService(AppDbContext dbContext, ITenantProvider tenantProvider)
+    public WarehouseService(
+        AppDbContext dbContext,
+        ITenantProvider tenantProvider,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _tenantProvider = tenantProvider;
+        _language = language;
     }
 
     public async Task<ServiceResult<PagedResult<WarehouseDto>>> GetWarehousesAsync(
@@ -37,9 +43,12 @@ public class WarehouseService : IWarehouseService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
+            // البحث بيشتغل باللغتين (عربي/إنجليزي) في الاسم والموقع.
             query = query.Where(w =>
                 w.Name.Contains(term) ||
-                (w.Location != null && w.Location.Contains(term)));
+                (w.NameEn != null && w.NameEn.Contains(term)) ||
+                (w.Location != null && w.Location.Contains(term)) ||
+                (w.LocationEn != null && w.LocationEn.Contains(term)));
         }
 
         if (isActive.HasValue)
@@ -47,9 +56,11 @@ public class WarehouseService : IWarehouseService
             query = query.Where(w => w.IsActive == isActive.Value);
         }
 
-        var projected = ProjectToDto(query
-            .OrderBy(w => w.Name)
-            .ThenBy(w => w.WarehouseId));
+        var projected = ProjectToDto(
+            query
+                .OrderBy(w => _language.IsEnglish && !string.IsNullOrEmpty(w.NameEn) ? w.NameEn : w.Name)
+                .ThenBy(w => w.WarehouseId),
+            _language.IsEnglish);
 
         var result = await ServiceHelpers.ToPagedResultAsync(projected, page, pageSize, ct);
         return ServiceResult<PagedResult<WarehouseDto>>.Success(result, statusCode: 200);
@@ -65,9 +76,11 @@ public class WarehouseService : IWarehouseService
                 statusCode: 401);
         }
 
-        var warehouse = await ProjectToDto(_dbContext.Warehouses
-            .AsNoTracking()
-            .Where(w => w.WarehouseId == warehouseId))
+        var warehouse = await ProjectToDto(
+            _dbContext.Warehouses
+                .AsNoTracking()
+                .Where(w => w.WarehouseId == warehouseId),
+            _language.IsEnglish)
             .FirstOrDefaultAsync(ct);
 
         if (warehouse is null)
@@ -132,7 +145,9 @@ public class WarehouseService : IWarehouseService
                 statusCode: 409);
         }
 
-        return ServiceResult<WarehouseDto>.Success(MapToDto(warehouse), statusCode: 201);
+        return ServiceResult<WarehouseDto>.Success(
+            MapToDto(warehouse, _language.IsEnglish),
+            statusCode: 201);
     }
 
     public async Task<ServiceResult<WarehouseDto>> UpdateWarehouseAsync(
@@ -196,7 +211,7 @@ public class WarehouseService : IWarehouseService
                 statusCode: 409);
         }
 
-        return ServiceResult<WarehouseDto>.Success(MapToDto(warehouse), statusCode: 200);
+        return ServiceResult<WarehouseDto>.Success(MapToDto(warehouse, _language.IsEnglish), statusCode: 200);
     }
 
     public async Task<ServiceResult<WarehouseDto>> UpdateWarehouseStatusAsync(
@@ -225,7 +240,7 @@ public class WarehouseService : IWarehouseService
         warehouse.IsActive = dto.IsActive;
         await _dbContext.SaveChangesAsync(ct);
 
-        return ServiceResult<WarehouseDto>.Success(MapToDto(warehouse), statusCode: 200);
+        return ServiceResult<WarehouseDto>.Success(MapToDto(warehouse, _language.IsEnglish), statusCode: 200);
     }
 
     public async Task<ServiceResult<bool>> DeleteWarehouseAsync(int warehouseId, CancellationToken ct = default)
@@ -279,21 +294,23 @@ public class WarehouseService : IWarehouseService
         return ServiceResult<bool>.Success(true, statusCode: 204);
     }
 
-    private static IQueryable<WarehouseDto> ProjectToDto(IQueryable<Warehouse> query) =>
+    // english = true means the request asked for English ("X-Language: en").
+    // Same DTO shape; only the value of Name/Location changes, with a fallback to the Arabic one.
+    private static IQueryable<WarehouseDto> ProjectToDto(IQueryable<Warehouse> query, bool english) =>
         query.Select(w => new WarehouseDto
         {
             WarehouseId = w.WarehouseId,
-            Name = w.Name,
-            Location = w.Location,
+            Name = english && !string.IsNullOrEmpty(w.NameEn) ? w.NameEn : w.Name,
+            Location = english && !string.IsNullOrEmpty(w.LocationEn) ? w.LocationEn : w.Location,
             IsActive = w.IsActive,
             CreatedAt = w.CreatedAt
         });
 
-    private static WarehouseDto MapToDto(Warehouse warehouse) => new()
+    private static WarehouseDto MapToDto(Warehouse warehouse, bool english) => new()
     {
         WarehouseId = warehouse.WarehouseId,
-        Name = warehouse.Name,
-        Location = warehouse.Location,
+        Name = NameLocalizer.Resolve(warehouse.Name, warehouse.NameEn, english),
+        Location = NameLocalizer.Resolve(warehouse.Location, warehouse.LocationEn, english),
         IsActive = warehouse.IsActive,
         CreatedAt = warehouse.CreatedAt
     };

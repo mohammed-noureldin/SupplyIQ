@@ -17,7 +17,15 @@ export function LanguageProvider({ children }) {
   }, [lang])
 
   const setLang = useCallback((next) => {
-    setLangState(persistLang(next))
+    const previous = getLang()
+    const applied = persistLang(next)
+    setLangState(applied)
+    // الصفحات بتجيب الداتا من الـAPI مرة واحدة وقت الفتح، والأسماء بقت بتيجي من
+    // الباك إند حسب اللغة، فبعد التبديل بنعيد تحميل الصفحة عشان الداتا ترجع
+    // باللغة الجديدة بدل ما تفضل بلغة قديمة لحد ما تفتح الصفحة تاني.
+    if (applied !== previous && typeof window !== 'undefined') {
+      window.location.reload()
+    }
   }, [])
 
   const toggle = useCallback(() => {

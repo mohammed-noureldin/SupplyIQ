@@ -12,6 +12,7 @@ using SupplyIQ.API.Data;
 using SupplyIQ.API.Data.Purchasing; // Team 2
 using SupplyIQ.API.Entities;
 using SupplyIQ.API.Entities.Enums;
+using SupplyIQ.API.Localization;
 using SupplyIQ.API.Services;
 using SupplyIQ.API.Settings;
 
@@ -19,6 +20,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // 1. Multi-Tenancy & Application Services
 builder.Services.AddHttpContextAccessor();
+// Language of the current request (header "X-Language"). Used to pick Arabic or English names.
+builder.Services.AddScoped<ILanguageContext, LanguageContext>();
 builder.Services.AddScoped<ITenantProvider, TenantProvider>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();

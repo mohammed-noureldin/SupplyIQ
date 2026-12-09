@@ -29,6 +29,11 @@ public class SupplierConfiguration : IEntityTypeConfiguration<Supplier>
             .IsRequired()
             .HasMaxLength(150);
 
+        // Optional English name: same length as Name, nullable (no .IsRequired()),
+        // so the migration only adds an empty column and no existing row changes.
+        builder.Property(s => s.NameEn)
+            .HasMaxLength(150);
+
         // Optional contact phone number; omits .IsRequired() so the column allows NULL, capped at NVARCHAR(30).
         builder.Property(s => s.Phone)
             .HasMaxLength(30);

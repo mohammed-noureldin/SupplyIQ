@@ -5,6 +5,7 @@ using SupplyIQ.API.DTOs.GoodsReceipts;
 using SupplyIQ.API.Entities;
 using SupplyIQ.API.Entities.Purchasing;
 using SupplyIQ.API.Entities.Purchasing.Enums;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -18,15 +19,18 @@ public class GoodsReceiptService : IGoodsReceiptService
     private readonly AppDbContext _dbContext;
     private readonly ITenantProvider _tenantProvider;
     private readonly IStockService _stockService;
+    private readonly ILanguageContext _language;
 
     public GoodsReceiptService(
         AppDbContext dbContext,
         ITenantProvider tenantProvider,
-        IStockService stockService)
+        IStockService stockService,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _tenantProvider = tenantProvider;
         _stockService = stockService;
+        _language = language;
     }
 
     // =========================================================
@@ -77,7 +81,7 @@ public class GoodsReceiptService : IGoodsReceiptService
 
         var result = new PagedResult<GoodsReceiptDto>
         {
-            Items = receipts.Select(MapToDto).ToList(),
+            Items = receipts.Select(receipt => MapToDto(receipt, _language.IsEnglish)).ToList(),
             Page = normalizedPage,
             PageSize = normalizedPageSize,
             TotalCount = totalCount
@@ -123,7 +127,7 @@ public class GoodsReceiptService : IGoodsReceiptService
                 statusCode: 404);
         }
 
-        return ServiceResult<GoodsReceiptDto>.Success(MapToDto(receipt));
+        return ServiceResult<GoodsReceiptDto>.Success(MapToDto(receipt, _language.IsEnglish));
     }
 
     // =========================================================
@@ -418,7 +422,7 @@ public class GoodsReceiptService : IGoodsReceiptService
                 .ThenInclude(item => item.StockMovement);
     }
 
-    private static GoodsReceiptDto MapToDto(GoodsReceipt receipt)
+    private static GoodsReceiptDto MapToDto(GoodsReceipt receipt, bool english)
     {
         var items = receipt.Items
             .OrderBy(item => item.GoodsReceiptItemId)
@@ -433,8 +437,8 @@ public class GoodsReceiptService : IGoodsReceiptService
                     PurchaseOrderItemId = item.PurchaseOrderItemId,
                     ProductId = orderItem?.ProductId ?? 0,
                     ProductCode = product?.Code ?? string.Empty,
-                    ProductName = product?.Name ?? string.Empty,
-                    Unit = product?.Unit ?? string.Empty,
+                    ProductName = NameLocalizer.Resolve(product?.Name, product?.NameEn, english),
+                    Unit = NameLocalizer.Resolve(product?.Unit, product?.UnitEn, english),
 
                     OrderedQty = orderItem?.OrderedQty ?? 0,
                     ReceivedQty = item.ReceivedQty,
@@ -461,10 +465,16 @@ public class GoodsReceiptService : IGoodsReceiptService
             PurchaseOrderStatus = receipt.PurchaseOrder?.Status.ToString() ?? string.Empty,
 
             SupplierId = receipt.PurchaseOrder?.SupplierId ?? 0,
-            SupplierName = receipt.PurchaseOrder?.Supplier?.Name ?? string.Empty,
+            SupplierName = NameLocalizer.Resolve(
+                receipt.PurchaseOrder?.Supplier?.Name,
+                receipt.PurchaseOrder?.Supplier?.NameEn,
+                english),
 
             WarehouseId = receipt.PurchaseOrder?.WarehouseId ?? 0,
-            WarehouseName = receipt.PurchaseOrder?.Warehouse?.Name ?? string.Empty,
+            WarehouseName = NameLocalizer.Resolve(
+                receipt.PurchaseOrder?.Warehouse?.Name,
+                receipt.PurchaseOrder?.Warehouse?.NameEn,
+                english),
 
             ReceivedByUserId = receipt.ReceivedByUserId,
             ReceivedByUserName = receipt.ReceivedByUser?.FullName ?? string.Empty,

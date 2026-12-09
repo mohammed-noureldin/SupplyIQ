@@ -26,6 +26,13 @@ public class Supplier : ITenantEntity
     /// </summary>
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Optional English supplier name (bilingual demo data).
+    /// Returned instead of Name when the request asks for English ("X-Language: en").
+    /// Null or empty falls back to Name.
+    /// </summary>
+    public string? NameEn { get; set; }
+
     /// <summary>Optional contact phone number (NULL allowed, max 30 chars).</summary>
     public string? Phone { get; set; }
 

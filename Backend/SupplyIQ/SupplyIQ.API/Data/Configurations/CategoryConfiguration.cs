@@ -28,9 +28,18 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
             .IsRequired()
             .HasMaxLength(100);
 
+        // Optional English name: same length as Name and deliberately NOT required,
+        // so the new column is nullable and every existing row stays valid.
+        builder.Property(c => c.NameEn)
+            .HasMaxLength(100);
+
         // Optional description; capped at 500 chars and intentionally omits .IsRequired()
         // so SQL Server allows NULL (matching string? in Category.cs)
         builder.Property(c => c.Description)
+            .HasMaxLength(500);
+
+        // Optional English description: same length as Description, nullable.
+        builder.Property(c => c.DescriptionEn)
             .HasMaxLength(500);
 
         // Tenant-scoped unique index: blocks duplicate category names inside the same company,

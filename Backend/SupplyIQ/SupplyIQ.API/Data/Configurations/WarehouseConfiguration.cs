@@ -28,9 +28,18 @@ public class WarehouseConfiguration : IEntityTypeConfiguration<Warehouse>
             .IsRequired()
             .HasMaxLength(100);
 
+        // Optional English name: same length as Name and deliberately NOT required,
+        // so the new column is nullable and every existing row stays valid.
+        builder.Property(w => w.NameEn)
+            .HasMaxLength(100);
+
         // Optional physical address or branch note; capped at 150 chars and omits .IsRequired() so SQL Server allows NULL
         // (matching string? in Warehouse.cs)
         builder.Property(w => w.Location)
+            .HasMaxLength(150);
+
+        // Optional English location: same length as Location, nullable.
+        builder.Property(w => w.LocationEn)
             .HasMaxLength(150);
 
         // Tenant-scoped unique index: blocks duplicate warehouse names inside the same company,

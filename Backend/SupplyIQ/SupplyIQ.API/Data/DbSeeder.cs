@@ -88,16 +88,20 @@ public static class DbSeeder
             var electronics = new Category
             {
                 CompanyId = demoCompany.CompanyId,
-                Name = "Electronics",
-                Description = "Hardware, peripherals, and networking gear",
+                Name = "إلكترونيات",
+                NameEn = "Electronics",
+                Description = "أجهزة وملحقات وشبكات",
+                DescriptionEn = "Hardware, peripherals, and networking gear",
                 IsActive = true,
                 CreatedAt = now.AddDays(-34)
             };
             var officeSupplies = new Category
             {
                 CompanyId = demoCompany.CompanyId,
-                Name = "Office Supplies",
-                Description = "Paper, stationery, and daily office consumables",
+                Name = "ورقيات ومستلزمات مكتبية",
+                NameEn = "Office Supplies",
+                Description = "ورق وأدوات مكتبية ومستهلكات يومية",
+                DescriptionEn = "Paper, stationery, and daily office consumables",
                 IsActive = true,
                 CreatedAt = now.AddDays(-34)
             };
@@ -106,16 +110,20 @@ public static class DbSeeder
             var mainWarehouse = new Warehouse
             {
                 CompanyId = demoCompany.CompanyId,
-                Name = "Main Warehouse",
-                Location = "10th of Ramadan Industrial Zone",
+                Name = "المخزن الرئيسي",
+                NameEn = "Main Warehouse",
+                Location = "المنطقة الصناعية العاشرة من رمضان",
+                LocationEn = "10th of Ramadan Industrial Zone",
                 IsActive = true,
                 CreatedAt = now.AddDays(-34)
             };
             var secondaryWarehouse = new Warehouse
             {
                 CompanyId = demoCompany.CompanyId,
-                Name = "Secondary Warehouse",
-                Location = "Cairo East Branch",
+                Name = "المخزن الفرعي",
+                NameEn = "Secondary Warehouse",
+                Location = "فرع شرق القاهرة",
+                LocationEn = "Cairo East Branch",
                 IsActive = true,
                 CreatedAt = now.AddDays(-34)
             };
@@ -128,8 +136,10 @@ public static class DbSeeder
                 CategoryId = electronics.CategoryId,
                 Code = "ELC-001",
                 Barcode = "6221000000011",
-                Name = "Wireless Optical Mouse",
-                Unit = "Piece",
+                Name = "ماوس لاسلكي بصري",
+                NameEn = "Wireless Optical Mouse",
+                Unit = "قطعة",
+                UnitEn = "Piece",
                 Price = 24.50m,
                 MinStockLevel = 15, // Final total: 10 (below MinStockLevel)
                 IsActive = true,
@@ -141,8 +151,10 @@ public static class DbSeeder
                 CategoryId = electronics.CategoryId,
                 Code = "ELC-002",
                 Barcode = "6221000000028",
-                Name = "USB-C Docking Station",
-                Unit = "Piece",
+                Name = "قاعدة توصيل USB-C",
+                NameEn = "USB-C Docking Station",
+                Unit = "قطعة",
+                UnitEn = "Piece",
                 Price = 89.99m,
                 MinStockLevel = 20, // Final total: 40 (above MinStockLevel)
                 IsActive = true,
@@ -154,8 +166,10 @@ public static class DbSeeder
                 CategoryId = electronics.CategoryId,
                 Code = "ELC-003",
                 Barcode = "6221000000035",
-                Name = "Cat6 Ethernet Patch Cable 5m",
-                Unit = "Piece",
+                Name = "كابل شبكة Cat6 بطول 5 متر",
+                NameEn = "Cat6 Ethernet Patch Cable 5m",
+                Unit = "قطعة",
+                UnitEn = "Piece",
                 Price = 8.75m,
                 MinStockLevel = 10, // Final total: 48 (above MinStockLevel)
                 IsActive = true,
@@ -167,8 +181,10 @@ public static class DbSeeder
                 CategoryId = officeSupplies.CategoryId,
                 Code = "OFF-001",
                 Barcode = "6221000000042",
-                Name = "A4 Copy Paper Box (5 Reams)",
-                Unit = "Box",
+                Name = "كرتونة ورق تصوير A4 (5 رزم)",
+                NameEn = "A4 Copy Paper Box (5 Reams)",
+                Unit = "كرتونة",
+                UnitEn = "Box",
                 Price = 32.00m,
                 MinStockLevel = 25, // Final total: 20 (below MinStockLevel)
                 IsActive = true,
@@ -180,8 +196,10 @@ public static class DbSeeder
                 CategoryId = officeSupplies.CategoryId,
                 Code = "OFF-002",
                 Barcode = "6221000000059",
-                Name = "Thermal Shipping Label Roll",
-                Unit = "Roll",
+                Name = "رول استيكرات شحن حراري",
+                NameEn = "Thermal Shipping Label Roll",
+                Unit = "رول",
+                UnitEn = "Roll",
                 Price = 14.00m,
                 MinStockLevel = 12, // Final total: 8 (below MinStockLevel)
                 IsActive = true,
@@ -245,8 +263,10 @@ public static class DbSeeder
             var nileCategory = new Category
             {
                 CompanyId = nileCompany.CompanyId,
-                Name = "General Supplies",
-                Description = "Core packaging and warehouse consumables",
+                Name = "مستلزمات عامة",
+                NameEn = "General Supplies",
+                Description = "مستلزمات التغليف والمخازن الأساسية",
+                DescriptionEn = "Core packaging and warehouse consumables",
                 IsActive = true,
                 CreatedAt = now.AddDays(-34)
             };
@@ -255,8 +275,10 @@ public static class DbSeeder
             var nileWarehouse = new Warehouse
             {
                 CompanyId = nileCompany.CompanyId,
-                Name = "Alexandria Depot",
-                Location = "Borg El Arab Logistics Park",
+                Name = "مخزن الإسكندرية",
+                NameEn = "Alexandria Depot",
+                Location = "المنطقة اللوجستية ببرج العرب",
+                LocationEn = "Borg El Arab Logistics Park",
                 IsActive = true,
                 CreatedAt = now.AddDays(-34)
             };
@@ -269,8 +291,10 @@ public static class DbSeeder
                 CategoryId = nileCategory.CategoryId,
                 Code = "NIL-001",
                 Barcode = "6222000000018",
-                Name = "Industrial Packaging Tape",
-                Unit = "Roll",
+                Name = "شريط لاصق تغليف صناعي",
+                NameEn = "Industrial Packaging Tape",
+                Unit = "رول",
+                UnitEn = "Roll",
                 Price = 12.50m,
                 MinStockLevel = 10,
                 IsActive = true,

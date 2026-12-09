@@ -4,6 +4,7 @@ using SupplyIQ.API.Data;
 using SupplyIQ.API.DTOs.Stock;
 using SupplyIQ.API.Entities;
 using SupplyIQ.API.Entities.Enums;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -12,15 +13,18 @@ public class StockManagementService : IStockManagementService
     private readonly AppDbContext _dbContext;
     private readonly IStockService _stockService;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ILanguageContext _language;
 
     public StockManagementService(
         AppDbContext dbContext,
         IStockService stockService,
-        ITenantProvider tenantProvider)
+        ITenantProvider tenantProvider,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _stockService = stockService;
         _tenantProvider = tenantProvider;
+        _language = language;
     }
 
     public async Task<ServiceResult<PagedResult<StockBalanceDto>>> GetBalancesAsync(
@@ -39,6 +43,9 @@ public class StockManagementService : IStockManagementService
                 statusCode: 401);
         }
 
+        // الاسم بيتحدد على مستوى قاعدة البيانات حسب اللغة المطلوبة (CASE WHEN).
+        var english = _language.IsEnglish;
+
         var query = _dbContext.StockBalances
             .AsNoTracking()
             .Select(sb => new
@@ -46,11 +53,11 @@ public class StockManagementService : IStockManagementService
                 sb.StockBalanceId,
                 sb.ProductId,
                 ProductCode = sb.Product.Code,
-                ProductName = sb.Product.Name,
+                ProductName = english && !string.IsNullOrEmpty(sb.Product.NameEn) ? sb.Product.NameEn : sb.Product.Name,
                 sb.Product.MinStockLevel,
                 ProductIsActive = sb.Product.IsActive,
                 sb.WarehouseId,
-                WarehouseName = sb.Warehouse.Name,
+                WarehouseName = english && !string.IsNullOrEmpty(sb.Warehouse.NameEn) ? sb.Warehouse.NameEn : sb.Warehouse.Name,
                 sb.QuantityOnHand,
                 TotalProductQuantity = _dbContext.StockBalances
                     .Where(all => all.ProductId == sb.ProductId)
@@ -114,6 +121,8 @@ public class StockManagementService : IStockManagementService
                 statusCode: 401);
         }
 
+        var english = _language.IsEnglish;
+
         var query = _dbContext.Products
             .AsNoTracking()
             .Where(p => p.IsActive && p.MinStockLevel > 0);
@@ -121,7 +130,10 @@ public class StockManagementService : IStockManagementService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(p => p.Name.Contains(term) || p.Code.Contains(term));
+            query = query.Where(p =>
+                p.Name.Contains(term) ||
+                (p.NameEn != null && p.NameEn.Contains(term)) ||
+                p.Code.Contains(term));
         }
 
         if (categoryId.HasValue)
@@ -134,7 +146,7 @@ public class StockManagementService : IStockManagementService
             {
                 ProductId = p.ProductId,
                 ProductCode = p.Code,
-                ProductName = p.Name,
+                ProductName = english && !string.IsNullOrEmpty(p.NameEn) ? p.NameEn : p.Name,
                 MinStockLevel = p.MinStockLevel,
                 TotalQuantityOnHand = p.StockBalances
                     .Select(sb => (int?)sb.QuantityOnHand)
@@ -222,9 +234,11 @@ public class StockManagementService : IStockManagementService
             }
         }
 
-        var projected = ProjectMovementsToDto(query
-            .OrderByDescending(m => m.MovementDate)
-            .ThenByDescending(m => m.MovementId));
+        var projected = ProjectMovementsToDto(
+            query
+                .OrderByDescending(m => m.MovementDate)
+                .ThenByDescending(m => m.MovementId),
+            _language.IsEnglish);
 
         var result = await ServiceHelpers.ToPagedResultAsync(projected, page, pageSize, ct);
         return ServiceResult<PagedResult<StockMovementDto>>.Success(result, statusCode: 200);
@@ -290,25 +304,35 @@ public class StockManagementService : IStockManagementService
                 statusCode: 409);
         }
 
-        var movementDto = await ProjectMovementsToDto(_dbContext.StockMovements
-            .AsNoTracking()
-            .Where(m => m.MovementId == stockResult.Data.MovementId))
+        var movementDto = await ProjectMovementsToDto(
+            _dbContext.StockMovements
+                .AsNoTracking()
+                .Where(m => m.MovementId == stockResult.Data.MovementId),
+            _language.IsEnglish)
             .FirstAsync(ct);
 
         return ServiceResult<StockMovementDto>.Success(movementDto, statusCode: 201);
     }
 
-    private static IQueryable<StockMovementDto> ProjectMovementsToDto(IQueryable<StockMovement> query) =>
+    // english = true means the request asked for English ("X-Language: en"); the ternaries
+    // are translated to SQL, so product and warehouse names follow the request language.
+    private static IQueryable<StockMovementDto> ProjectMovementsToDto(
+        IQueryable<StockMovement> query,
+        bool english) =>
         query.Select(m => new StockMovementDto
         {
             MovementId = m.MovementId,
             ProductId = m.ProductId,
             ProductCode = m.Product.Code,
-            ProductName = m.Product.Name,
+            ProductName = english && !string.IsNullOrEmpty(m.Product.NameEn) ? m.Product.NameEn : m.Product.Name,
             FromWarehouseId = m.FromWarehouseId,
-            FromWarehouseName = m.FromWarehouse != null ? m.FromWarehouse.Name : null,
+            FromWarehouseName = m.FromWarehouse == null
+                ? null
+                : english && !string.IsNullOrEmpty(m.FromWarehouse.NameEn) ? m.FromWarehouse.NameEn : m.FromWarehouse.Name,
             ToWarehouseId = m.ToWarehouseId,
-            ToWarehouseName = m.ToWarehouse != null ? m.ToWarehouse.Name : null,
+            ToWarehouseName = m.ToWarehouse == null
+                ? null
+                : english && !string.IsNullOrEmpty(m.ToWarehouse.NameEn) ? m.ToWarehouse.NameEn : m.ToWarehouse.Name,
             MovementType = m.MovementType.ToString(),
             Quantity = m.Quantity,
             MovementDate = m.MovementDate,

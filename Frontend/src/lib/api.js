@@ -1,4 +1,4 @@
-import { translate } from '../i18n/language'
+import { getLang, translate } from '../i18n/language'
 
 // كل نداءات الـAPI بتعدي من هنا: عنوان السيرفر، التوكن، وتحويل الأخطاء لرسائل مفهومة.
 // العنوان بييجي من ملف .env (VITE_API_BASE_URL)، ولو مش موجود بنستخدم عنوان التشغيل المحلي.
@@ -80,6 +80,12 @@ function friendlyMessage(status, body) {
   return known ? translate(known) : translate('فشل الطلب (كود {{code}})', { code: status })
 }
 
+// الباك إند بيختار الاسم العربي أو الإنجليزي من الهيدر ده (اسم المنتج، المورد،
+// التصنيف، المخزن، والوحدة)، فكل نداء لازم يبعته عشان الداتا تيجي بلغة الواجهة.
+function languageHeaders() {
+  return { 'X-Language': getLang() }
+}
+
 function buildUrl(path, params) {
   const url = new URL(BASE_URL + path)
   if (params) {
@@ -92,7 +98,7 @@ function buildUrl(path, params) {
 }
 
 async function request(method, path, options = {}) {
-  const headers = { Accept: 'application/json' }
+  const headers = { Accept: 'application/json', ...languageHeaders() }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -155,7 +161,7 @@ export async function getAllPages(path, params = {}, pageSize = 100) {
 
 export async function apiRequest(path, options = {}) {
   const { method = 'GET', body, headers = {}, auth = true } = options
-  const requestHeaders = { Accept: 'application/json', ...headers }
+  const requestHeaders = { Accept: 'application/json', ...headers, ...languageHeaders() }
   if (body !== undefined) requestHeaders['Content-Type'] = 'application/json'
   const token = auth ? getToken() : null
   if (token) requestHeaders.Authorization = `Bearer ${token}`

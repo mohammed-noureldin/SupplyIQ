@@ -4,6 +4,7 @@ using SupplyIQ.API.Data;
 using SupplyIQ.API.DTOs.PurchaseOrders;
 using SupplyIQ.API.Entities.Purchasing;
 using SupplyIQ.API.Entities.Purchasing.Enums;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -16,13 +17,16 @@ public class PurchaseOrderService : IPurchaseOrderService
 {
     private readonly AppDbContext _dbContext;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ILanguageContext _language;
 
     public PurchaseOrderService(
         AppDbContext dbContext,
-        ITenantProvider tenantProvider)
+        ITenantProvider tenantProvider,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _tenantProvider = tenantProvider;
+        _language = language;
     }
 
     // =========================================================
@@ -107,23 +111,30 @@ public class PurchaseOrderService : IPurchaseOrderService
 
         if (normalizedSearch is not null)
         {
+            // البحث بيشتغل باللغتين (عربي/إنجليزي) في اسم المورد والمخزن والمنتج.
             if (int.TryParse(normalizedSearch, out var orderId))
             {
                 query = query.Where(po =>
                     po.PurchaseOrderId == orderId
                     || po.Supplier.Name.Contains(normalizedSearch)
+                    || (po.Supplier.NameEn != null && po.Supplier.NameEn.Contains(normalizedSearch))
                     || po.Warehouse.Name.Contains(normalizedSearch)
+                    || (po.Warehouse.NameEn != null && po.Warehouse.NameEn.Contains(normalizedSearch))
                     || po.Items.Any(item =>
                         item.Product.Name.Contains(normalizedSearch)
+                        || (item.Product.NameEn != null && item.Product.NameEn.Contains(normalizedSearch))
                         || item.Product.Code.Contains(normalizedSearch)));
             }
             else
             {
                 query = query.Where(po =>
                     po.Supplier.Name.Contains(normalizedSearch)
+                    || (po.Supplier.NameEn != null && po.Supplier.NameEn.Contains(normalizedSearch))
                     || po.Warehouse.Name.Contains(normalizedSearch)
+                    || (po.Warehouse.NameEn != null && po.Warehouse.NameEn.Contains(normalizedSearch))
                     || po.Items.Any(item =>
                         item.Product.Name.Contains(normalizedSearch)
+                        || (item.Product.NameEn != null && item.Product.NameEn.Contains(normalizedSearch))
                         || item.Product.Code.Contains(normalizedSearch)));
             }
         }
@@ -139,7 +150,7 @@ public class PurchaseOrderService : IPurchaseOrderService
 
         var result = new PagedResult<PurchaseOrderDto>
         {
-            Items = orders.Select(MapToDto).ToList(),
+            Items = orders.Select(order => MapToDto(order, _language.IsEnglish)).ToList(),
             Page = normalizedPage,
             PageSize = normalizedPageSize,
             TotalCount = totalCount
@@ -186,7 +197,7 @@ public class PurchaseOrderService : IPurchaseOrderService
                 statusCode: 404);
         }
 
-        return ServiceResult<PurchaseOrderDto>.Success(MapToDto(order));
+        return ServiceResult<PurchaseOrderDto>.Success(MapToDto(order, _language.IsEnglish));
     }
 
     // =========================================================
@@ -272,7 +283,7 @@ public class PurchaseOrderService : IPurchaseOrderService
                 .ThenInclude(item => item.Product);
     }
 
-    private static PurchaseOrderDto MapToDto(PurchaseOrder order)
+    private static PurchaseOrderDto MapToDto(PurchaseOrder order, bool english)
     {
         var items = order.Items
             .OrderBy(item => item.PurchaseOrderItemId)
@@ -281,8 +292,8 @@ public class PurchaseOrderService : IPurchaseOrderService
                 PurchaseOrderItemId = item.PurchaseOrderItemId,
                 ProductId = item.ProductId,
                 ProductCode = item.Product?.Code ?? string.Empty,
-                ProductName = item.Product?.Name ?? string.Empty,
-                Unit = item.Product?.Unit ?? string.Empty,
+                ProductName = NameLocalizer.Resolve(item.Product?.Name, item.Product?.NameEn, english),
+                Unit = NameLocalizer.Resolve(item.Product?.Unit, item.Product?.UnitEn, english),
                 OrderedQty = item.OrderedQty,
                 ReceivedQty = item.ReceivedQty,
                 DamagedQty = item.DamagedQty,
@@ -299,10 +310,10 @@ public class PurchaseOrderService : IPurchaseOrderService
             PurchaseRequestId = order.PurchaseRequestId,
 
             SupplierId = order.SupplierId,
-            SupplierName = order.Supplier?.Name ?? string.Empty,
+            SupplierName = NameLocalizer.Resolve(order.Supplier?.Name, order.Supplier?.NameEn, english),
 
             WarehouseId = order.WarehouseId,
-            WarehouseName = order.Warehouse?.Name ?? string.Empty,
+            WarehouseName = NameLocalizer.Resolve(order.Warehouse?.Name, order.Warehouse?.NameEn, english),
 
             OrderDate = order.OrderDate,
             ExpectedDeliveryDate = order.ExpectedDeliveryDate,

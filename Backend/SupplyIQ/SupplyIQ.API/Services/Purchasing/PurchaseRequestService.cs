@@ -5,6 +5,7 @@ using SupplyIQ.API.Data;
 using SupplyIQ.API.DTOs.PurchaseRequests;
 using SupplyIQ.API.Entities.Purchasing;
 using SupplyIQ.API.Entities.Purchasing.Enums;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -12,13 +13,16 @@ public class PurchaseRequestService : IPurchaseRequestService
 {
     private readonly AppDbContext _dbContext;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ILanguageContext _language;
 
     public PurchaseRequestService(
         AppDbContext dbContext,
-        ITenantProvider tenantProvider)
+        ITenantProvider tenantProvider,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _tenantProvider = tenantProvider;
+        _language = language;
     }
 
     // =========================================================
@@ -752,6 +756,8 @@ public class PurchaseRequestService : IPurchaseRequestService
             return Array.Empty<PurchaseRequestDto>();
         }
 
+        var english = _language.IsEnglish;
+
         var requestIds = requests
             .Select(pr => pr.PurchaseRequestId)
             .ToArray();
@@ -777,7 +783,7 @@ public class PurchaseRequestService : IPurchaseRequestService
             PurchaseRequestId = pr.PurchaseRequestId,
 
             SupplierId = pr.SupplierId,
-            SupplierName = pr.Supplier?.Name ?? string.Empty,
+            SupplierName = NameLocalizer.Resolve(pr.Supplier?.Name, pr.Supplier?.NameEn, english),
 
             RecommendationId = pr.RecommendationId,
 
@@ -807,7 +813,7 @@ public class PurchaseRequestService : IPurchaseRequestService
                     PurchaseRequestItemId = item.PurchaseRequestItemId,
                     ProductId = item.ProductId,
                     ProductCode = item.Product?.Code ?? string.Empty,
-                    ProductName = item.Product?.Name ?? string.Empty,
+                    ProductName = NameLocalizer.Resolve(item.Product?.Name, item.Product?.NameEn, english),
                     Quantity = item.Quantity
                 })
                 .ToList()

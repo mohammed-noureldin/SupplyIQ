@@ -3,6 +3,7 @@ using SupplyIQ.API.Common;
 using SupplyIQ.API.Data;
 using SupplyIQ.API.DTOs.Purchasing;
 using SupplyIQ.API.Entities.Purchasing;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -10,13 +11,16 @@ public class SupplierService : ISupplierService
 {
     private readonly AppDbContext _dbContext;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ILanguageContext _language;
 
     public SupplierService(
         AppDbContext dbContext,
-        ITenantProvider tenantProvider)
+        ITenantProvider tenantProvider,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _tenantProvider = tenantProvider;
+        _language = language;
     }
 
     // =====================================================
@@ -46,8 +50,10 @@ public class SupplierService : ISupplierService
         {
             var term = search.Trim();
 
+            // البحث بيشتغل باللغتين: عربي أو إنجليزي.
             query = query.Where(s =>
                 s.Name.Contains(term) ||
+                (s.NameEn != null && s.NameEn.Contains(term)) ||
                 (s.Phone != null && s.Phone.Contains(term)) ||
                 (s.Email != null && s.Email.Contains(term)));
         }
@@ -60,8 +66,9 @@ public class SupplierService : ISupplierService
 
         var projected = ProjectToDto(
             query
-                .OrderBy(s => s.Name)
-                .ThenBy(s => s.SupplierId));
+                .OrderBy(s => _language.IsEnglish && !string.IsNullOrEmpty(s.NameEn) ? s.NameEn : s.Name)
+                .ThenBy(s => s.SupplierId),
+            _language.IsEnglish);
 
         var result = await ServiceHelpers.ToPagedResultAsync(
             projected,
@@ -94,7 +101,8 @@ public class SupplierService : ISupplierService
         var supplier = await ProjectToDto(
             _dbContext.Set<Supplier>()
                 .AsNoTracking()
-                .Where(s => s.SupplierId == supplierId))
+                .Where(s => s.SupplierId == supplierId),
+            _language.IsEnglish)
             .FirstOrDefaultAsync(ct);
 
         if (supplier == null)
@@ -178,7 +186,7 @@ public class SupplierService : ISupplierService
         }
 
         return ServiceResult<SupplierDto>.Success(
-            MapToDto(supplier),
+            MapToDto(supplier, _language.IsEnglish),
             201);
     }
 
@@ -263,7 +271,7 @@ public class SupplierService : ISupplierService
         }
 
         return ServiceResult<SupplierDto>.Success(
-            MapToDto(supplier),
+            MapToDto(supplier, _language.IsEnglish),
             200);
     }
 
@@ -303,7 +311,8 @@ public class SupplierService : ISupplierService
                 .AsNoTracking()
                 .Where(sp => sp.SupplierId == supplierId)
                 .OrderBy(sp => sp.Product.Name)
-                .ThenBy(sp => sp.SupplierProductId))
+                .ThenBy(sp => sp.SupplierProductId),
+            _language.IsEnglish)
             .ToListAsync(ct);
 
         return ServiceResult<List<SupplierProductDto>>.Success(
@@ -423,7 +432,8 @@ public class SupplierService : ISupplierService
                 .AsNoTracking()
                 .Where(sp =>
                     sp.SupplierProductId ==
-                    supplierProduct.SupplierProductId))
+                    supplierProduct.SupplierProductId),
+            _language.IsEnglish)
             .FirstAsync(ct);
 
         return ServiceResult<SupplierProductDto>.Success(
@@ -528,7 +538,8 @@ public class SupplierService : ISupplierService
                 .AsNoTracking()
                 .Where(sp =>
                     sp.SupplierProductId ==
-                    supplierProduct.SupplierProductId))
+                    supplierProduct.SupplierProductId),
+            _language.IsEnglish)
             .FirstAsync(ct);
 
         return ServiceResult<SupplierProductDto>.Success(
@@ -540,25 +551,28 @@ public class SupplierService : ISupplierService
     // MAPPING HELPERS
     // =====================================================
 
+    // english = true means the request asked for English ("X-Language: en").
+    // The ternary becomes a SQL CASE, so the same DTO fields keep their exact names.
     private static IQueryable<SupplierDto> ProjectToDto(
-        IQueryable<Supplier> query)
+        IQueryable<Supplier> query,
+        bool english)
     {
         return query.Select(s => new SupplierDto
         {
             SupplierId = s.SupplierId,
-            Name = s.Name,
+            Name = english && !string.IsNullOrEmpty(s.NameEn) ? s.NameEn : s.Name,
             Phone = s.Phone,
             Email = s.Email,
             IsActive = s.IsActive
         });
     }
 
-    private static SupplierDto MapToDto(Supplier supplier)
+    private static SupplierDto MapToDto(Supplier supplier, bool english)
     {
         return new SupplierDto
         {
             SupplierId = supplier.SupplierId,
-            Name = supplier.Name,
+            Name = NameLocalizer.Resolve(supplier.Name, supplier.NameEn, english),
             Phone = supplier.Phone,
             Email = supplier.Email,
             IsActive = supplier.IsActive
@@ -567,15 +581,16 @@ public class SupplierService : ISupplierService
 
     private static IQueryable<SupplierProductDto>
         ProjectSupplierProductsToDto(
-            IQueryable<SupplierProduct> query)
+            IQueryable<SupplierProduct> query,
+            bool english)
     {
         return query.Select(sp => new SupplierProductDto
         {
             SupplierProductId = sp.SupplierProductId,
             ProductId = sp.ProductId,
-            ProductName = sp.Product.Name,
+            ProductName = english && !string.IsNullOrEmpty(sp.Product.NameEn) ? sp.Product.NameEn : sp.Product.Name,
             ProductCode = sp.Product.Code,
-            Unit = sp.Product.Unit,
+            Unit = english && !string.IsNullOrEmpty(sp.Product.UnitEn) ? sp.Product.UnitEn : sp.Product.Unit,
             UnitCost = sp.UnitCost,
             LeadTimeDays = sp.LeadTimeDays
         });

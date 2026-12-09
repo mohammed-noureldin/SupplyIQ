@@ -42,6 +42,13 @@ public class Product : ITenantEntity
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional English product name (bilingual demo data).
+    /// Returned instead of Name when the request asks for English ("X-Language: en").
+    /// Null or empty falls back to Name, so nothing breaks for records without a translation.
+    /// </summary>
+    public string? NameEn { get; set; }
+
+    /// <summary>
     /// Optional detailed specifications or notes about the product.
     /// </summary>
     public string? Description { get; set; }
@@ -50,6 +57,12 @@ public class Product : ITenantEntity
     /// Unit of measurement used when counting stock (e.g., "Piece", "Box", "Kg").
     /// </summary>
     public string Unit { get; set; } = "Piece";
+
+    /// <summary>
+    /// Optional English unit of measurement ("Piece", "Box", "Roll"...).
+    /// Returned instead of Unit when the request asks for English. Null or empty falls back to Unit.
+    /// </summary>
+    public string? UnitEn { get; set; }
 
     /// <summary>
     /// Standard unit price or cost of the product.

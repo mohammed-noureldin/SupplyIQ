@@ -24,10 +24,24 @@ public class Category : ITenantEntity
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional English category name (bilingual demo data).
+    /// When a request asks for English (header "X-Language: en") the API returns this value
+    /// instead of Name. Null or empty means "no English name yet", so the API falls back to Name.
+    /// Nullable and additive on purpose: existing rows keep Name exactly as it is.
+    /// </summary>
+    public string? NameEn { get; set; }
+
+    /// <summary>
     /// Optional notes describing what types of products belong in this category.
     /// Nullable (string?) so SQL Server allows NULL when left blank.
     /// </summary>
     public string? Description { get; set; }
+
+    /// <summary>
+    /// Optional English version of Description, returned instead of Description
+    /// when the request asks for English. Null or empty falls back to Description.
+    /// </summary>
+    public string? DescriptionEn { get; set; }
 
     /// <summary>
     /// Soft-delete flag. Set to false to archive a category without breaking

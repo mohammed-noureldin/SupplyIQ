@@ -44,6 +44,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .IsRequired()
             .HasMaxLength(150);
 
+        // Optional English name: same length as Name, nullable (no .IsRequired()),
+        // so the migration only adds an empty column and no existing row changes.
+        builder.Property(p => p.NameEn)
+            .HasMaxLength(150);
+
         // Optional detailed product notes; omits .IsRequired() so SQL Server allows NULL
         builder.Property(p => p.Description)
             .HasMaxLength(1000);
@@ -53,6 +58,10 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .IsRequired()
             .HasMaxLength(20)
             .HasDefaultValue("Piece");
+
+        // Optional English unit ("Piece", "Box", "Roll"...): same length as Unit, nullable.
+        builder.Property(p => p.UnitEn)
+            .HasMaxLength(20);
 
         // Exact SQL DECIMAL(18,2) currency storage (up to 16 digits before decimal + 2 decimal places).
         // Prevents EF Core's silent decimal truncation warning during Add-Migration.

@@ -24,10 +24,23 @@ public class Warehouse : ITenantEntity
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional English warehouse name (bilingual demo data).
+    /// Returned instead of Name when the request asks for English ("X-Language: en").
+    /// Null or empty falls back to Name.
+    /// </summary>
+    public string? NameEn { get; set; }
+
+    /// <summary>
     /// Optional physical address, city, or branch note (e.g., "10th of Ramadan Industrial Zone").
     /// Nullable (string?) so SQL Server allows NULL when not provided.
     /// </summary>
     public string? Location { get; set; }
+
+    /// <summary>
+    /// Optional English version of Location, returned instead of Location
+    /// when the request asks for English. Null or empty falls back to Location.
+    /// </summary>
+    public string? LocationEn { get; set; }
 
     /// <summary>
     /// Soft-delete flag. Set to false when closing a warehouse so no new stock movements

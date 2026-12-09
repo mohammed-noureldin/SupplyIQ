@@ -7,6 +7,7 @@ using SupplyIQ.API.Entities;
 using SupplyIQ.API.Entities.Enums;
 using SupplyIQ.API.Entities.Purchasing;
 using SupplyIQ.API.Entities.Purchasing.Enums;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -14,13 +15,16 @@ public class RecommendationService : IRecommendationService
 {
     private readonly AppDbContext _dbContext;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ILanguageContext _language;
 
     public RecommendationService(
         AppDbContext dbContext,
-        ITenantProvider tenantProvider)
+        ITenantProvider tenantProvider,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _tenantProvider = tenantProvider;
+        _language = language;
     }
 
     // =========================================================
@@ -855,6 +859,8 @@ public class RecommendationService : IRecommendationService
             return Array.Empty<RecommendationDto>();
         }
 
+        var english = _language.IsEnglish;
+
         var recommendationIds = recommendations
             .Select(r => r.RecommendationId)
             .ToArray();
@@ -983,7 +989,7 @@ public class RecommendationService : IRecommendationService
 
                 ProductCode = r.Product.Code,
 
-                ProductName = r.Product.Name,
+                ProductName = NameLocalizer.Resolve(r.Product.Name, r.Product.NameEn, english),
 
                 CurrentStock =
                     stockByProduct.GetValueOrDefault(r.ProductId, 0),
@@ -994,7 +1000,9 @@ public class RecommendationService : IRecommendationService
 
                 SuggestedSupplierId = r.SuggestedSupplierId,
 
-                SuggestedSupplierName = r.SuggestedSupplier?.Name,
+                SuggestedSupplierName = r.SuggestedSupplier is null
+                    ? null
+                    : NameLocalizer.Resolve(r.SuggestedSupplier.Name, r.SuggestedSupplier.NameEn, english),
 
                 SuggestedUnitCost = offer?.UnitCost,
 

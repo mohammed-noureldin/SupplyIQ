@@ -53,7 +53,9 @@ public static class PurchasingSeeder
         var now = DateTime.UtcNow;
 
         var products = await db.Products.ToDictionaryAsync(p => p.Code);
-        var mainWarehouse = await db.Warehouses.FirstOrDefaultAsync(w => w.Name == "Main Warehouse")
+        // الوصول للمخزن بالاسم الإنجليزي أو العربي، عشان السيدر يشتغل قبل وبعد الداتا بلغتين.
+        var mainWarehouse = await db.Warehouses.FirstOrDefaultAsync(
+                w => w.NameEn == "Main Warehouse" || w.Name == "Main Warehouse")
             ?? throw new InvalidOperationException("Purchasing seed: 'Main Warehouse' not found. Run the base demo seed first.");
         var manager = await db.Users.FirstOrDefaultAsync(u => u.Email == "manager@demo.supplyiq.local")
             ?? throw new InvalidOperationException("Purchasing seed: demo manager not found.");
@@ -68,9 +70,30 @@ public static class PurchasingSeeder
         try
         {
             // ---- Table 10: Suppliers
-            var delta = new Supplier { Name = "Delta Tech Distribution", Phone = "+20 2 2555 0101", Email = "sales@delta-tech.example", IsActive = true };
-            var cairoOffice = new Supplier { Name = "Cairo Office Depot", Phone = "+20 2 2555 0102", Email = "orders@cairo-office.example", IsActive = true };
-            var nileWholesale = new Supplier { Name = "Nile Wholesale Trading", Phone = "+20 2 2555 0103", Email = "b2b@nile-wholesale.example", IsActive = true };
+            var delta = new Supplier
+            {
+                Name = "دلتا تك للتوزيع",
+                NameEn = "Delta Tech Distribution",
+                Phone = "+20 2 2555 0101",
+                Email = "sales@delta-tech.example",
+                IsActive = true
+            };
+            var cairoOffice = new Supplier
+            {
+                Name = "القاهرة لمستلزمات المكاتب",
+                NameEn = "Cairo Office Depot",
+                Phone = "+20 2 2555 0102",
+                Email = "orders@cairo-office.example",
+                IsActive = true
+            };
+            var nileWholesale = new Supplier
+            {
+                Name = "النيل للتجارة بالجملة",
+                NameEn = "Nile Wholesale Trading",
+                Phone = "+20 2 2555 0103",
+                Email = "b2b@nile-wholesale.example",
+                IsActive = true
+            };
             db.Set<Supplier>().AddRange(delta, cairoOffice, nileWholesale);
             await db.SaveChangesAsync();
 
@@ -86,11 +109,13 @@ public static class PurchasingSeeder
             db.Set<SupplierProduct>().AddRange(supplierProducts);
             await db.SaveChangesAsync();
 
+            // نص السبب في التوصية نص واحد متسجل وقت الإنشاء (مش بيتقلب مع اللغة)،
+            // فبنستخدم الاسم الإنجليزي عشان الجملة تفضل مفهومة بالكامل.
             var supplierNames = new Dictionary<int, string>
             {
-                [delta.SupplierId] = delta.Name,
-                [cairoOffice.SupplierId] = cairoOffice.Name,
-                [nileWholesale.SupplierId] = nileWholesale.Name
+                [delta.SupplierId] = delta.NameEn ?? delta.Name,
+                [cairoOffice.SupplierId] = cairoOffice.NameEn ?? cairoOffice.Name,
+                [nileWholesale.SupplierId] = nileWholesale.NameEn ?? nileWholesale.Name
             };
 
             // ---- Table 12: Recommendations (computed from real seeded stock + OUT history)
@@ -239,7 +264,8 @@ public static class PurchasingSeeder
 
         var supplier = new Supplier
         {
-            Name = "Alex Packaging Supplies",
+            Name = "الإسكندرية لمستلزمات التغليف",
+            NameEn = "Alex Packaging Supplies",
             Phone = "+20 3 555 0199",
             Email = "sales@alex-packaging.example",
             IsActive = true

@@ -3,6 +3,7 @@ using SupplyIQ.API.Common;
 using SupplyIQ.API.Data;
 using SupplyIQ.API.DTOs.Products;
 using SupplyIQ.API.Entities;
+using SupplyIQ.API.Localization;
 
 namespace SupplyIQ.API.Services;
 
@@ -10,11 +11,16 @@ public class ProductService : IProductService
 {
     private readonly AppDbContext _dbContext;
     private readonly ITenantProvider _tenantProvider;
+    private readonly ILanguageContext _language;
 
-    public ProductService(AppDbContext dbContext, ITenantProvider tenantProvider)
+    public ProductService(
+        AppDbContext dbContext,
+        ITenantProvider tenantProvider,
+        ILanguageContext language)
     {
         _dbContext = dbContext;
         _tenantProvider = tenantProvider;
+        _language = language;
     }
 
     public async Task<ServiceResult<PagedResult<ProductDto>>> GetProductsAsync(
@@ -38,7 +44,12 @@ public class ProductService : IProductService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
-            query = query.Where(p => p.Name.Contains(term) || p.Code.Contains(term));
+            // البحث بيشتغل باللغتين: لو الاسم الأساسي عربي والاسم الإنجليزي متسجل،
+            // البحث بالإنجليزي بيلاقيه والعكس.
+            query = query.Where(p =>
+                p.Name.Contains(term) ||
+                (p.NameEn != null && p.NameEn.Contains(term)) ||
+                p.Code.Contains(term));
         }
 
         if (categoryId.HasValue)
@@ -51,9 +62,11 @@ public class ProductService : IProductService
             query = query.Where(p => p.IsActive == isActive.Value);
         }
 
-        var projected = ProjectToDto(query
-            .OrderBy(p => p.Name)
-            .ThenBy(p => p.ProductId));
+        var projected = ProjectToDto(
+            query
+                .OrderBy(p => _language.IsEnglish && !string.IsNullOrEmpty(p.NameEn) ? p.NameEn : p.Name)
+                .ThenBy(p => p.ProductId),
+            _language.IsEnglish);
 
         var result = await ServiceHelpers.ToPagedResultAsync(projected, page, pageSize, ct);
         return ServiceResult<PagedResult<ProductDto>>.Success(result, statusCode: 200);
@@ -69,9 +82,11 @@ public class ProductService : IProductService
                 statusCode: 401);
         }
 
-        var product = await ProjectToDto(_dbContext.Products
-            .AsNoTracking()
-            .Where(p => p.ProductId == productId))
+        var product = await ProjectToDto(
+            _dbContext.Products
+                .AsNoTracking()
+                .Where(p => p.ProductId == productId),
+            _language.IsEnglish)
             .FirstOrDefaultAsync(ct);
 
         if (product is null)
@@ -140,7 +155,9 @@ public class ProductService : IProductService
                 statusCode: 409);
         }
 
-        return ServiceResult<ProductDto>.Success(MapToDto(product, input.CategoryName), statusCode: 201);
+        return ServiceResult<ProductDto>.Success(
+            MapToDto(product, input.CategoryName, _language.IsEnglish),
+            statusCode: 201);
     }
 
     public async Task<ServiceResult<ProductDto>> UpdateProductAsync(
@@ -209,7 +226,9 @@ public class ProductService : IProductService
                 statusCode: 409);
         }
 
-        return ServiceResult<ProductDto>.Success(MapToDto(product, input.CategoryName), statusCode: 200);
+        return ServiceResult<ProductDto>.Success(
+            MapToDto(product, input.CategoryName, _language.IsEnglish),
+            statusCode: 200);
     }
 
     public async Task<ServiceResult<ProductDto>> UpdateProductStatusAsync(
@@ -239,7 +258,12 @@ public class ProductService : IProductService
         product.IsActive = dto.IsActive;
         await _dbContext.SaveChangesAsync(ct);
 
-        return ServiceResult<ProductDto>.Success(MapToDto(product, product.Category.Name), statusCode: 200);
+        return ServiceResult<ProductDto>.Success(
+            MapToDto(
+                product,
+                NameLocalizer.Resolve(product.Category.Name, product.Category.NameEn, _language.IsEnglish),
+                _language.IsEnglish),
+            statusCode: 200);
     }
 
     public async Task<ServiceResult<bool>> DeleteProductAsync(int productId, CancellationToken ct = default)
@@ -336,13 +360,13 @@ public class ProductService : IProductService
             return (null, ServiceResult<ProductDto>.Failure("MinStockLevel must be non-negative.", statusCode: 400));
         }
 
-        var categoryName = await _dbContext.Categories
+        var categoryRow = await _dbContext.Categories
             .AsNoTracking()
             .Where(c => c.CategoryId == categoryId)
-            .Select(c => c.Name)
+            .Select(c => new { c.Name, c.NameEn })
             .FirstOrDefaultAsync(ct);
 
-        if (categoryName is null)
+        if (categoryRow is null)
         {
             return (null, ServiceResult<ProductDto>.Failure($"Category {categoryId} was not found.", statusCode: 404));
         }
@@ -382,7 +406,7 @@ public class ProductService : IProductService
         }
 
         return (new ValidatedProductInput(
-            CategoryName: categoryName,
+            CategoryName: NameLocalizer.Resolve(categoryRow.Name, categoryRow.NameEn, _language.IsEnglish),
             Code: normalizedCode,
             Barcode: normalizedBarcode,
             Name: normalizedName,
@@ -390,33 +414,36 @@ public class ProductService : IProductService
             Unit: normalizedUnit), null);
     }
 
-    private static IQueryable<ProductDto> ProjectToDto(IQueryable<Product> query) =>
+    // english = true means the request asked for English (header "X-Language: en").
+    // The ternary is translated to SQL (CASE WHEN), so it still runs in the database,
+    // and the DTO keeps exactly the same fields as before.
+    private static IQueryable<ProductDto> ProjectToDto(IQueryable<Product> query, bool english) =>
         query.Select(p => new ProductDto
         {
             ProductId = p.ProductId,
             CategoryId = p.CategoryId,
-            CategoryName = p.Category.Name,
+            CategoryName = english && !string.IsNullOrEmpty(p.Category.NameEn) ? p.Category.NameEn : p.Category.Name,
             Code = p.Code,
             Barcode = p.Barcode,
-            Name = p.Name,
+            Name = english && !string.IsNullOrEmpty(p.NameEn) ? p.NameEn : p.Name,
             Description = p.Description,
-            Unit = p.Unit,
+            Unit = english && !string.IsNullOrEmpty(p.UnitEn) ? p.UnitEn : p.Unit,
             Price = p.Price,
             MinStockLevel = p.MinStockLevel,
             IsActive = p.IsActive,
             CreatedAt = p.CreatedAt
         });
 
-    private static ProductDto MapToDto(Product product, string categoryName) => new()
+    private static ProductDto MapToDto(Product product, string categoryName, bool english) => new()
     {
         ProductId = product.ProductId,
         CategoryId = product.CategoryId,
         CategoryName = categoryName,
         Code = product.Code,
         Barcode = product.Barcode,
-        Name = product.Name,
+        Name = NameLocalizer.Resolve(product.Name, product.NameEn, english),
         Description = product.Description,
-        Unit = product.Unit,
+        Unit = NameLocalizer.Resolve(product.Unit, product.UnitEn, english),
         Price = product.Price,
         MinStockLevel = product.MinStockLevel,
         IsActive = product.IsActive,
