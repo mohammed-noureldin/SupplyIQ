@@ -1,7 +1,18 @@
 export const currency = (value) => new Intl.NumberFormat('ar-EG', { style: 'currency', currency: 'EGP', maximumFractionDigits: 0 }).format(Number(value || 0))
 export const number = (value) => new Intl.NumberFormat('ar-EG').format(Number(value || 0))
-export const dateTime = (value) => value ? new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium' }).format(new Date(value)) : '—'
-export const dateShort = (value) => value ? new Date(value).toLocaleDateString('ar-EG') : '—'
+// الباك إند بيرجع تواريخ من غير لاحقة المنطقة الزمنية (2026-11-05T09:00:00)،
+// والمتصفح كان بيتعامل معاها كوقت محلي. بنضيف Z عشان تتحسب UTC زي ما هي متخزنة.
+const toDate = (value) => {
+  if (typeof value === 'string' && value.includes('T')) {
+    // .NET بيبعت لحد 7 أرقام في أجزاء الثانية، وبعض المتصفحات بترفض أكتر من 3
+    const trimmed = value.replace(/(\.\d{3})\d+/, '$1')
+    const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/.test(trimmed)
+    return new Date(hasOffset ? trimmed : trimmed + 'Z')
+  }
+  return new Date(value)
+}
+export const dateTime = (value) => value ? new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }).format(toDate(value)) : '—'
+export const dateShort = (value) => value ? toDate(value).toLocaleDateString('ar-EG') : '—'
 export const uid = () => Date.now() + Math.floor(Math.random() * 1000)
 export const sum = (arr, key) => arr.reduce((total, item) => total + Number(item[key] || 0), 0)
 export const roleLabel = (role) => ({ Manager: 'مدير النظام', PurchasingOfficer: 'مسؤول المشتريات', WarehouseKeeper: 'أمين المخزن' }[role] || role)

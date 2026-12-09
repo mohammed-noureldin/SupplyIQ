@@ -1,10 +1,270 @@
-import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Boxes, Plus, RefreshCw } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Plus } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
 import FormField from '../components/FormField'
 import SearchBar from '../components/SearchBar'
 import StatusBadge from '../components/StatusBadge'
 import { useApp } from '../context/AppContext'
-import { dateTime, getProductName, getWarehouseName, number, totalProductStock } from '../lib/utils'
-export default function StockPage(){const {tenantData:db,tenantId,addMovement}=useApp();const [tab,setTab]=useState('balances');const [query,setQuery]=useState('');const [open,setOpen]=useState(false);const [form,setForm]=useState({productId:db.products[0]?.id||'',type:'TRANSFER',quantity:1,fromWarehouseId:db.warehouses[0]?.id||'',toWarehouseId:db.warehouses[1]?.id||'',note:''});const [error,setError]=useState('');const rows=useMemo(()=>db.inventoryBalances.filter(b=>getProductName(db,b.productId).toLowerCase().includes(query.toLowerCase())),[db,query]);const save=e=>{e.preventDefault();const r=addMovement({...form,productId:Number(form.productId),quantity:Number(form.quantity),fromWarehouseId:form.type==='IN'?null:Number(form.fromWarehouseId),toWarehouseId:form.type==='OUT'?null:Number(form.toWarehouseId)});if(r.ok){setOpen(false);setError('')}else setError(r.message)};return <><PageHeader title="أرصدة المخزون" description="متابعة رصيد كل منتج في كل مخزن وتسجيل الإضافة والصرف والتحويل." action={<button className="btn-primary flex items-center gap-2" onClick={()=>{setError('');setOpen(true)}}><Plus size={18}/> حركة مخزون جديدة</button>}/><div className="mb-4 flex gap-2 rounded-xl bg-slate-100 p-1.5 sm:w-fit"><button onClick={()=>setTab('balances')} className={`rounded-lg px-5 py-2 text-sm font-bold ${tab==='balances'?'bg-white text-teal-700 shadow-sm':'text-slate-500'}`}>الأرصدة</button><button onClick={()=>setTab('movements')} className={`rounded-lg px-5 py-2 text-sm font-bold ${tab==='movements'?'bg-white text-teal-700 shadow-sm':'text-slate-500'}`}>سجل الحركات</button></div><div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4"><div className="mb-4 flex flex-wrap items-center gap-3"><SearchBar value={query} onChange={setQuery} placeholder="ابحث عن منتج..."/><span className="text-xs text-slate-400">{tab==='balances'?rows.length:db.stockMovements.length} سجل</span></div>{tab==='balances'?<div className="overflow-x-auto"><table className="w-full min-w-[700px] text-right"><thead className="table-head"><tr><th className="px-4 py-3">المنتج</th><th className="px-4 py-3">كود المنتج</th><th className="px-4 py-3">المخزن</th><th className="px-4 py-3">الرصيد</th><th className="px-4 py-3">إجمالي المنتج</th><th className="px-4 py-3">الحالة</th></tr></thead><tbody className="divide-y divide-slate-50">{rows.map(b=>{const p=db.products.find(x=>x.id===b.productId);return <tr key={b.id} className="text-sm"><td className="px-4 py-4 font-bold">{p?.name}</td><td className="px-4 py-4 font-mono text-xs text-slate-500" dir="ltr">{p?.sku}</td><td className="px-4 py-4 text-slate-500">{getWarehouseName(db,b.warehouseId)}</td><td className="px-4 py-4 font-extrabold">{number(b.quantity)} {p?.unit}</td><td className="px-4 py-4 text-slate-600">{number(totalProductStock(db,b.productId,tenantId))}</td><td className="px-4 py-4">{b.quantity<=(p?.reorderLevel||0)?<span className="badge bg-rose-50 text-rose-700">منخفض</span>:<span className="badge bg-emerald-50 text-emerald-700">متاح</span>}</td></tr>})}</tbody></table></div>:<div className="overflow-x-auto"><table className="w-full min-w-[850px] text-right"><thead className="table-head"><tr>{['المنتج','نوع الحركة','الكمية','من مخزن','إلى مخزن','التاريخ','ملاحظات'].map(x=><th key={x} className="px-4 py-3">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-50">{db.stockMovements.map(m=><tr key={m.id} className="text-sm"><td className="px-4 py-3 font-bold">{getProductName(db,m.productId)}</td><td className="px-4 py-3"><StatusBadge status={m.type}/></td><td className="px-4 py-3 font-bold">{number(m.quantity)}</td><td className="px-4 py-3 text-slate-500">{m.fromWarehouseId?getWarehouseName(db,m.fromWarehouseId):'—'}</td><td className="px-4 py-3 text-slate-500">{m.toWarehouseId?getWarehouseName(db,m.toWarehouseId):'—'}</td><td className="px-4 py-3 text-slate-500">{dateTime(m.createdAt)}</td><td className="px-4 py-3 text-slate-400">{m.note||'—'}</td></tr>)}</tbody></table></div>}</div><Modal open={open} onClose={()=>setOpen(false)} title="تسجيل حركة مخزون" subtitle="سيتم تحديث الأرصدة وسجل الحركات معاً."><form onSubmit={save} className="space-y-4"><FormField label="المنتج" required><select className="field" value={form.productId} onChange={e=>setForm({...form,productId:e.target.value})}>{db.products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></FormField><FormField label="نوع الحركة" required><select className="field" value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value="IN">إضافة للمخزون</option><option value="OUT">صرف من المخزون</option><option value="TRANSFER">تحويل بين المخازن</option></select></FormField><FormField label="الكمية" required><input type="number" min="1" required className="field" value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})}/></FormField>{form.type!=='IN'&&<FormField label="من مخزن" required><select className="field" value={form.fromWarehouseId} onChange={e=>setForm({...form,fromWarehouseId:e.target.value})}>{db.warehouses.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></FormField>}{form.type!=='OUT'&&<FormField label="إلى مخزن" required><select className="field" value={form.toWarehouseId} onChange={e=>setForm({...form,toWarehouseId:e.target.value})}>{db.warehouses.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select></FormField>}<FormField label="ملاحظات"><textarea className="field min-h-20" value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/></FormField>{error&&<p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}<div className="flex gap-2"><button className="btn-primary">تنفيذ الحركة</button><button type="button" className="btn-secondary" onClick={()=>setOpen(false)}>إلغاء</button></div></form></Modal></>}
+import { api, getAllPages } from '../lib/api'
+import { dateTime, number } from '../lib/utils'
+
+const emptyForm = { productId: '', type: 'IN', quantity: 1, fromWarehouseId: '', toWarehouseId: '', reason: '' }
+
+export default function StockPage() {
+  const { user } = useApp()
+  // تسجيل الحركات مسموح للمدير وأمين المخزن بس (زي [Authorize] في StockController)
+  const canRecord = user?.role === 'Manager' || user?.role === 'WarehouseKeeper'
+
+  const [tab, setTab] = useState('balances')
+  const [balances, setBalances] = useState([])
+  const [movements, setMovements] = useState([])
+  const [lowStock, setLowStock] = useState([])
+  const [products, setProducts] = useState([])
+  const [warehouses, setWarehouses] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(emptyForm)
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const load = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [balanceList, movementList, lowStockList, productList, warehouseList] = await Promise.all([
+        getAllPages('/api/stock/balances'),
+        getAllPages('/api/stock/movements'),
+        getAllPages('/api/stock/low-stock'),
+        getAllPages('/api/products'),
+        getAllPages('/api/warehouses'),
+      ])
+      setBalances(balanceList)
+      setMovements(movementList)
+      setLowStock(lowStockList)
+      setProducts(productList)
+      setWarehouses(warehouseList)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const search = query.trim().toLowerCase()
+  const balanceRows = useMemo(() => balances.filter(b => b.productName.toLowerCase().includes(search)), [balances, search])
+  const movementRows = useMemo(() => movements.filter(m => m.productName.toLowerCase().includes(search)), [movements, search])
+  const lowStockRows = useMemo(() => lowStock.filter(p => p.productName.toLowerCase().includes(search)), [lowStock, search])
+
+  // في المودال بنعرض النشط بس: الباك إند بيرفض حركة على منتج أو مخزن متوقف (400)
+  const activeProducts = useMemo(() => products.filter(p => p.isActive), [products])
+  const activeWarehouses = useMemo(() => warehouses.filter(w => w.isActive), [warehouses])
+
+  const startMovement = () => {
+    setForm({
+      ...emptyForm,
+      productId: activeProducts[0] ? String(activeProducts[0].productId) : '',
+      fromWarehouseId: activeWarehouses[0] ? String(activeWarehouses[0].warehouseId) : '',
+      toWarehouseId: activeWarehouses[1] ? String(activeWarehouses[1].warehouseId) : (activeWarehouses[0] ? String(activeWarehouses[0].warehouseId) : ''),
+    })
+    setFormError('')
+    setOpen(true)
+  }
+
+  const save = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    setFormError('')
+    const quantity = Number(form.quantity)
+    const reason = form.reason.trim() || null
+
+    try {
+      if (form.type === 'IN') {
+        // في الباك إند: IN بياخد warehouseId = المخزن المستلم
+        await api.post('/api/stock/in', { productId: Number(form.productId), warehouseId: Number(form.toWarehouseId), quantity, reason })
+      } else if (form.type === 'OUT') {
+        // OUT بياخد warehouseId = المخزن الصارف
+        await api.post('/api/stock/out', { productId: Number(form.productId), warehouseId: Number(form.fromWarehouseId), quantity, reason })
+      } else {
+        await api.post('/api/stock/transfer', {
+          productId: Number(form.productId),
+          fromWarehouseId: Number(form.fromWarehouseId),
+          toWarehouseId: Number(form.toWarehouseId),
+          quantity,
+          reason,
+        })
+      }
+      setOpen(false)
+      load()
+    } catch (err) {
+      // 409 من الباك إند هنا معناها تعارض تحديث على نفس الرصيد (RowVersion)
+      setFormError(err.status === 409
+        ? 'حاول تاني، حد تاني عدّل نفس الرصيد في نفس اللحظة'
+        : err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="أرصدة المخزون"
+        description="متابعة رصيد كل منتج في كل مخزن وتسجيل الإضافة والصرف والتحويل."
+        action={canRecord && (
+          <button className="btn-primary flex items-center gap-2" onClick={startMovement}>
+            <Plus size={18} /> حركة مخزون جديدة
+          </button>
+        )}
+      />
+
+      {error && <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
+
+      <div className="mb-4 flex gap-2 rounded-xl bg-slate-100 p-1.5 sm:w-fit">
+        {[['balances', 'الأرصدة'], ['movements', 'سجل الحركات'], ['low', 'تحت حد الطلب']].map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`rounded-lg px-5 py-2 text-sm font-bold ${tab === key ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <SearchBar value={query} onChange={setQuery} placeholder="ابحث عن منتج..." />
+          <span className="text-xs text-slate-400">
+            {tab === 'balances' ? balanceRows.length : tab === 'movements' ? movementRows.length : lowStockRows.length} سجل
+          </span>
+        </div>
+
+        {loading ? (
+          <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل بيانات المخزون...</p>
+        ) : tab === 'balances' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-right">
+              <thead className="table-head">
+                <tr>{['المنتج', 'كود المنتج', 'المخزن', 'الرصيد', 'إجمالي المنتج', 'الحالة'].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {balanceRows.map(b => (
+                  <tr key={`${b.productId}-${b.warehouseId}`} className="text-sm">
+                    <td className="px-4 py-4 font-bold">{b.productName}</td>
+                    <td className="px-4 py-4 font-mono text-xs text-slate-500" dir="ltr">{b.productCode}</td>
+                    <td className="px-4 py-4 text-slate-500">{b.warehouseName}</td>
+                    <td className="px-4 py-4 font-extrabold">{number(b.quantityOnHand)}</td>
+                    <td className="px-4 py-4 text-slate-600">{number(b.totalProductQuantity)}</td>
+                    <td className="px-4 py-4">
+                      {b.isLowStock
+                        ? <span className="badge bg-rose-50 text-rose-700">منخفض</span>
+                        : <span className="badge bg-emerald-50 text-emerald-700">متاح</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!balanceRows.length && <p className="py-8 text-center text-sm text-slate-400">لا توجد أرصدة مسجلة بعد. سجّل حركة إضافة للمخزون الأول.</p>}
+          </div>
+        ) : tab === 'movements' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[850px] text-right">
+              <thead className="table-head">
+                <tr>{['المنتج', 'نوع الحركة', 'الكمية', 'من مخزن', 'إلى مخزن', 'التاريخ', 'ملاحظات'].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {movementRows.map(m => (
+                  <tr key={m.movementId} className="text-sm">
+                    <td className="px-4 py-3 font-bold">{m.productName}</td>
+                    <td className="px-4 py-3"><StatusBadge status={m.movementType} /></td>
+                    <td className="px-4 py-3 font-bold">{number(m.quantity)}</td>
+                    <td className="px-4 py-3 text-slate-500">{m.fromWarehouseName || '—'}</td>
+                    <td className="px-4 py-3 text-slate-500">{m.toWarehouseName || '—'}</td>
+                    <td className="px-4 py-3 text-slate-500">{dateTime(m.movementDate)}</td>
+                    <td className="px-4 py-3 text-slate-400">{m.reason || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!movementRows.length && <p className="py-8 text-center text-sm text-slate-400">لا توجد حركات مخزون بعد.</p>}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] text-right">
+              <thead className="table-head">
+                <tr>{['المنتج', 'كود المنتج', 'الرصيد الكلي', 'حد الطلب', 'عدد المخازن'].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {lowStockRows.map(p => (
+                  <tr key={p.productId} className="text-sm">
+                    <td className="px-4 py-4">
+                      <span className="flex items-center gap-2 font-bold text-slate-700">
+                        <AlertTriangle size={16} className="text-rose-500" />{p.productName}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 font-mono text-xs text-slate-500" dir="ltr">{p.productCode}</td>
+                    <td className="px-4 py-4 font-extrabold text-rose-600">{number(p.totalQuantityOnHand)}</td>
+                    <td className="px-4 py-4 text-slate-500">{number(p.minStockLevel)}</td>
+                    <td className="px-4 py-4 text-slate-500">{number(p.warehouseCount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!lowStockRows.length && <p className="py-8 text-center text-sm text-slate-400">كل المنتجات فوق حد إعادة الطلب.</p>}
+          </div>
+        )}
+      </div>
+
+      <Modal open={open} onClose={() => setOpen(false)} title="تسجيل حركة مخزون" subtitle="سيتم تحديث الأرصدة وسجل الحركات معاً.">
+        <form onSubmit={save} className="space-y-4">
+          <FormField label="المنتج" required>
+            <select required className="field" value={form.productId} onChange={e => setForm({ ...form, productId: e.target.value })}>
+              <option value="">اختر منتجاً</option>
+              {activeProducts.map(p => <option key={p.productId} value={p.productId}>{p.name}</option>)}
+            </select>
+          </FormField>
+          <FormField label="نوع الحركة" required>
+            <select className="field" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+              <option value="IN">إضافة للمخزون</option>
+              <option value="OUT">صرف من المخزون</option>
+              <option value="TRANSFER">تحويل بين المخازن</option>
+            </select>
+          </FormField>
+          <FormField label="الكمية" required>
+            <input type="number" min="1" required className="field" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} />
+          </FormField>
+          {form.type !== 'IN' && (
+            <FormField label="من مخزن" required>
+              <select required className="field" value={form.fromWarehouseId} onChange={e => setForm({ ...form, fromWarehouseId: e.target.value })}>
+                <option value="">اختر مخزناً</option>
+                {activeWarehouses.map(w => <option key={w.warehouseId} value={w.warehouseId}>{w.name}</option>)}
+              </select>
+            </FormField>
+          )}
+          {form.type !== 'OUT' && (
+            <FormField label="إلى مخزن" required>
+              <select required className="field" value={form.toWarehouseId} onChange={e => setForm({ ...form, toWarehouseId: e.target.value })}>
+                <option value="">اختر مخزناً</option>
+                {activeWarehouses.map(w => <option key={w.warehouseId} value={w.warehouseId}>{w.name}</option>)}
+              </select>
+            </FormField>
+          )}
+          <FormField label="ملاحظات">
+            <textarea maxLength={200} className="field min-h-20" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
+          </FormField>
+          {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
+          <div className="flex gap-2">
+            <button disabled={saving} className="btn-primary">{saving ? 'جارٍ التنفيذ...' : 'تنفيذ الحركة'}</button>
+            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>إلغاء</button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  )
+}
