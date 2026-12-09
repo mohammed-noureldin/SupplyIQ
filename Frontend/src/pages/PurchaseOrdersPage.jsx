@@ -9,8 +9,9 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { useApp } from "../context/AppContext";
 import { usePurchasing } from "../context/PurchasingContext";
 import { currency, dateShort, getProductName, number } from "../lib/utils";
+import { useT } from "../i18n"
 
-export default function PurchaseOrdersPage() {
+export default function PurchaseOrdersPage() { const t = useT();
   const { tenantData: app } = useApp();
   const { data, canReceive, canCancelOrder, receiveOrder, cancelOrder } =
     usePurchasing();
@@ -63,25 +64,25 @@ export default function PurchaseOrdersPage() {
       lines.map((l) => (l.purchaseOrderItemId === id ? { ...l, ...patch } : l)),
     );
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    const r = receiveOrder(receiving.purchaseOrderId, { notes, lines });
+    const r = await receiveOrder(receiving.purchaseOrderId, { notes, lines });
     if (!r.ok) return setRecvError(r.message);
     setError("");
     setReceiving(null);
   };
 
-  const confirmCancel = () => {
-    const r = cancelOrder(cancelling.purchaseOrderId);
+  const confirmCancel = async () => {
+    const r = await cancelOrder(cancelling.purchaseOrderId);
     setError(r.ok ? "" : r.message);
-    setCancelling(null);
+    if (r.ok) setCancelling(null);
   };
 
   return (
     <>
       <PageHeader
-        title="أوامر الشراء والاستلام"
-        description="متابعة الأوامر المرسلة للموردين وتسجيل الاستلام الجزئي أو الكامل."
+        title={t('أوامر الشراء والاستلام')}
+        description={t('متابعة الأوامر المرسلة للموردين وتسجيل الاستلام الجزئي أو الكامل.')}
       />
 
       <div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4">
@@ -89,7 +90,7 @@ export default function PurchaseOrdersPage() {
           <SearchBar
             value={query}
             onChange={setQuery}
-            placeholder="ابحث بالمورد أو المنتج أو رقم الأمر..."
+            placeholder={t('ابحث بالمورد أو المنتج أو رقم الأمر...')}
           />
         </div>
         {error && (
@@ -103,15 +104,15 @@ export default function PurchaseOrdersPage() {
             <thead className="table-head">
               <tr>
                 {[
-                  "رقم الأمر",
-                  "المورد",
-                  "الأصناف",
-                  "التقدم",
-                  "مخزن الاستلام",
-                  "التسليم المتوقع",
-                  "الإجمالي",
-                  "الحالة",
-                  "إجراء",
+                  t('رقم الأمر'),
+                  t('المورد'),
+                  t('الأصناف'),
+                  t('التقدم'),
+                  t('مخزن الاستلام'),
+                  t('التسليم المتوقع'),
+                  t('الإجمالي'),
+                  t('الحالة'),
+                  t('إجراء'),
                 ].map((x) => (
                   <th key={x} className="px-4 py-3">
                     {x}
@@ -181,16 +182,13 @@ export default function PurchaseOrdersPage() {
                               className="flex items-center gap-1 rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-700"
                               onClick={() => openReceive(o)}
                             >
-                              <PackageCheck size={15} /> استلام
-                            </button>
+                              <PackageCheck size={15} /> {t('استلام')}</button>
                           )}
                           {canCancelOrder && (
                             <button
                               className="rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700"
                               onClick={() => setCancelling(o)}
-                            >
-                              إلغاء
-                            </button>
+                            >{t('إلغاء')}</button>
                           )}
                           {!canReceive && !canCancelOrder && (
                             <span className="text-xs text-slate-400">—</span>
@@ -198,7 +196,7 @@ export default function PurchaseOrdersPage() {
                         </div>
                       ) : (
                         <span className="text-xs text-slate-400">
-                          {o.status === "Cancelled" ? "ملغي" : "مكتمل"}
+                          {o.status === "Cancelled" ? t('ملغي') : t('مكتمل')}
                         </span>
                       )}
                     </td>
@@ -208,9 +206,7 @@ export default function PurchaseOrdersPage() {
             </tbody>
           </table>
           {!rows.length && (
-            <p className="p-10 text-center text-sm text-slate-400">
-              لا توجد أوامر شراء حتى الآن
-            </p>
+            <p className="p-10 text-center text-sm text-slate-400">{t('لا توجد أوامر شراء حتى الآن')}</p>
           )}
         </div>
       </div>
@@ -219,8 +215,8 @@ export default function PurchaseOrdersPage() {
       <Modal
         open={!!receiving}
         onClose={() => setReceiving(null)}
-        title={`استلام أمر الشراء PO-${receiving?.purchaseOrderId}`}
-        subtitle={`سيتم زيادة رصيد مخزن: ${warehouseName(receiving?.warehouseId)}. الكمية التالفة لا تدخل المخزون.`}
+        title={t('استلام أمر الشراء PO-{{p1}}', { p1: receiving?.purchaseOrderId })}
+        subtitle={t('سيتم زيادة رصيد مخزن: {{p1}}. الكمية التالفة لا تدخل المخزون.', { p1: warehouseName(receiving?.warehouseId) })}
       >
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-3">
@@ -244,7 +240,7 @@ export default function PurchaseOrdersPage() {
                     </p>
                     {remaining > 0 ? (
                       <div className="mt-2 grid grid-cols-2 gap-3">
-                        <FormField label="الكمية المستلمة">
+                        <FormField label={t('الكمية المستلمة')}>
                           <input
                             className="field"
                             type="number"
@@ -258,7 +254,7 @@ export default function PurchaseOrdersPage() {
                             }
                           />
                         </FormField>
-                        <FormField label="منها تالف">
+                        <FormField label={t('منها تالف')}>
                           <input
                             className="field"
                             type="number"
@@ -273,15 +269,13 @@ export default function PurchaseOrdersPage() {
                         </FormField>
                       </div>
                     ) : (
-                      <p className="mt-2 text-xs font-bold text-emerald-700">
-                        تم استلام هذا الصنف بالكامل
-                      </p>
+                      <p className="mt-2 text-xs font-bold text-emerald-700">{t('تم استلام هذا الصنف بالكامل')}</p>
                     )}
                   </div>
                 );
               })}
           </div>
-          <FormField label="ملاحظات الاستلام">
+          <FormField label={t('ملاحظات الاستلام')}>
             <textarea
               maxLength={300}
               className="field min-h-20"
@@ -290,17 +284,15 @@ export default function PurchaseOrdersPage() {
             />
           </FormField>
           {recvError && <p className="text-sm text-rose-600">{recvError}</p>}
-          <button className="btn-primary w-full">
-            تأكيد الاستلام وتحديث المخزون
-          </button>
+          <button className="btn-primary w-full">{t('تأكيد الاستلام وتحديث المخزون')}</button>
         </form>
       </Modal>
 
       <ConfirmDialog
         open={!!cancelling}
         onClose={() => setCancelling(null)}
-        title="إلغاء أمر الشراء"
-        message="هل تريد إلغاء أمر الشراء؟ لا يمكن التراجع عن الإلغاء."
+        title={t('إلغاء أمر الشراء')}
+        message={t('هل تريد إلغاء أمر الشراء؟ لا يمكن التراجع عن الإلغاء.')}
         onConfirm={confirmCancel}
       />
     </>

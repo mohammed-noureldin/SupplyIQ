@@ -1,3 +1,5 @@
+import { translate } from '../i18n/language'
+
 // كل نداءات الـAPI بتعدي من هنا: عنوان السيرفر، التوكن، وتحويل الأخطاء لرسائل مفهومة.
 // العنوان بييجي من ملف .env (VITE_API_BASE_URL)، ولو مش موجود بنستخدم عنوان التشغيل المحلي.
 
@@ -74,7 +76,8 @@ function friendlyMessage(status, body) {
   }
 
   if (validation) return validation
-  return statusMessages[status] || `فشل الطلب (كود ${status})`
+  const known = statusMessages[status]
+  return known ? translate(known) : translate('فشل الطلب (كود {{code}})', { code: status })
 }
 
 function buildUrl(path, params) {
@@ -102,7 +105,7 @@ async function request(method, path, options = {}) {
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     })
   } catch {
-    throw new ApiError(`تعذر الاتصال بالسيرفر. تأكد إن الـAPI شغال على ${BASE_URL}`, 0, null)
+    throw new ApiError(translate('تعذر الاتصال بالسيرفر. تأكد إن الـAPI شغال على {{baseUrl}}', { baseUrl: BASE_URL }), 0, null)
   }
 
   const isLoginCall = path === '/api/auth/login' || path === '/api/auth/register'
@@ -142,5 +145,62 @@ export async function getAllPages(path, params = {}, pageSize = 100) {
     const next = await api.get(path, { ...params, page, pageSize })
     items.push(...(next?.items || []))
   }
+  return items
+}
+
+// ===== طبقة توافق لكود Team 2 =====
+// صفحات المشتريات اللي جاية من نسخة بنداري بتنادي apiRequest و apiGetAll.
+// الدالتين دول بيستخدموا نفس BASE_URL ونفس التوكن ونفس معالجة الأخطاء اللي فوق،
+// فأي تصليح في المكان ده بيسري على الاتنين. مفيش أي تصدير قديم اتغير.
+
+export async function apiRequest(path, options = {}) {
+  const { method = 'GET', body, headers = {}, auth = true } = options
+  const requestHeaders = { Accept: 'application/json', ...headers }
+  if (body !== undefined) requestHeaders['Content-Type'] = 'application/json'
+  const token = auth ? getToken() : null
+  if (token) requestHeaders.Authorization = `Bearer ${token}`
+
+  let response
+  try {
+    response = await fetch(buildUrl(path, options.params), {
+      method,
+      headers: requestHeaders,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(translate('تعذر الاتصال بالسيرفر. تأكد إن الـAPI شغال على {{baseUrl}}', { baseUrl: BASE_URL }), 0, null)
+  }
+
+  const isLoginCall = path === '/api/auth/login' || path === '/api/auth/register'
+  if (response.status === 401 && unauthorizedHandler && !isLoginCall) unauthorizedHandler()
+  if (response.status === 204) return null
+
+  const text = await response.text()
+  let payload = null
+  if (text) {
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      payload = null
+    }
+  }
+
+  if (!response.ok) throw new ApiError(friendlyMessage(response.status, payload), response.status, payload)
+  return payload
+}
+
+export async function apiGetAll(path, query = {}, pageSize = 100) {
+  const items = []
+  let page = 1
+  let totalPages = 1
+
+  do {
+    const result = await apiRequest(path, { params: { ...query, page, pageSize } })
+    if (Array.isArray(result)) return result
+    items.push(...(result?.items || []))
+    totalPages = Number(result?.totalPages || 1)
+    page += 1
+  } while (page <= totalPages)
+
   return items
 }

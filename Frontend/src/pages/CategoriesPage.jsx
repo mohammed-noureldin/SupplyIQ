@@ -7,10 +7,11 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import EmptyState from '../components/EmptyState'
 import { useApp } from '../context/AppContext'
 import { api, getAllPages } from '../lib/api'
+import { useT } from '../i18n'
 
 const emptyForm = { name: '', description: '', isActive: true }
 
-export default function CategoriesPage() {
+export default function CategoriesPage() { const t = useT();
   const { user } = useApp()
   const isManager = user?.role === 'Manager'
 
@@ -73,11 +74,11 @@ export default function CategoriesPage() {
       if (editing) await api.put(`/api/categories/${editing.categoryId}`, body)
       else await api.post('/api/categories', body)
       setOpen(false)
-      setNotice(editing ? 'تم تعديل التصنيف' : 'تمت إضافة التصنيف')
+      setNotice(editing ? t('تم تعديل التصنيف') : t('تمت إضافة التصنيف'))
       load()
     } catch (err) {
       setFormError(err.status === 409
-        ? `فيه تصنيف بنفس الاسم «${body.name}» بالفعل في شركتك.`
+        ? t('فيه تصنيف بنفس الاسم «{{p1}}» بالفعل في شركتك.', { p1: body.name })
         : err.message)
     } finally {
       setSaving(false)
@@ -90,12 +91,12 @@ export default function CategoriesPage() {
     setError('')
     try {
       await api.delete(`/api/categories/${target.categoryId}`)
-      setNotice('تم حذف التصنيف')
+      setNotice(t('تم حذف التصنيف'))
       load()
     } catch (err) {
       // 409 معناها فيه منتجات واقفة على التصنيف ده
       setError(err.status === 409
-        ? 'التصنيف ده عليه منتجات، فمينفعش يتحذف. غيّر تصنيف المنتجات الأول أو أوقف التصنيف.'
+        ? t('التصنيف ده عليه منتجات، فمينفعش يتحذف. غيّر تصنيف المنتجات الأول أو أوقف التصنيف.')
         : err.message)
     }
   }
@@ -103,12 +104,11 @@ export default function CategoriesPage() {
   return (
     <>
       <PageHeader
-        title="التصنيفات"
-        description="تنظيم المنتجات في مجموعات لتسهيل البحث والتقارير."
+        title={t('التصنيفات')}
+        description={t('تنظيم المنتجات في مجموعات لتسهيل البحث والتقارير.')}
         action={isManager && (
           <button className="btn-primary flex items-center gap-2" onClick={() => start()}>
-            <Plus size={18} /> تصنيف جديد
-          </button>
+            <Plus size={18} />{t('تصنيف جديد')}</button>
         )}
       />
 
@@ -116,7 +116,7 @@ export default function CategoriesPage() {
       {notice && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">{notice}</div>}
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل التصنيفات...</p>
+        <p className="py-10 text-center text-sm text-slate-400">{t('جارٍ تحميل التصنيفات...')}</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {categories.map(c => (
@@ -125,16 +125,16 @@ export default function CategoriesPage() {
                 <div className="rounded-2xl bg-teal-50 p-3 text-teal-700"><Tags size={22} /></div>
                 {isManager && (
                   <div className="flex gap-1">
-                    <button className="btn-ghost" title="تعديل" onClick={() => start(c)}><Edit3 size={16} /></button>
-                    <button className="btn-ghost hover:text-rose-600" title="حذف" onClick={() => setDeleting(c)}><Trash2 size={16} /></button>
+                    <button className="btn-ghost" title={t('تعديل')} onClick={() => start(c)}><Edit3 size={16} /></button>
+                    <button className="btn-ghost hover:text-rose-600" title={t('حذف')} onClick={() => setDeleting(c)}><Trash2 size={16} /></button>
                   </div>
                 )}
               </div>
               <div className="mt-4 flex items-center gap-2">
                 <h3 className="font-extrabold text-slate-800">{c.name}</h3>
-                {!c.isActive && <span className="badge bg-slate-100 text-slate-500">موقوف</span>}
+                {!c.isActive && <span className="badge bg-slate-100 text-slate-500">{t('موقوف')}</span>}
               </div>
-              <p className="mt-1 min-h-6 text-sm text-slate-400">{c.description || 'بدون وصف'}</p>
+              <p className="mt-1 min-h-6 text-sm text-slate-400">{c.description || t('بدون وصف')}</p>
               <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
                 {productCounts[c.categoryId] || 0} منتج
               </div>
@@ -143,29 +143,28 @@ export default function CategoriesPage() {
         </div>
       )}
 
-      {!loading && !categories.length && <EmptyState title="لا توجد تصنيفات" description="ابدأ بإضافة أول تصنيف قبل إضافة المنتجات." />}
+      {!loading && !categories.length && <EmptyState title={t('لا توجد تصنيفات')} description={t('ابدأ بإضافة أول تصنيف قبل إضافة المنتجات.')} />}
 
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'تعديل التصنيف' : 'إضافة تصنيف'}>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? t('تعديل التصنيف') : t('إضافة تصنيف')}>
         <form onSubmit={save} className="space-y-4">
-          <FormField label="اسم التصنيف" required>
+          <FormField label={t('اسم التصنيف')} required>
             <input required maxLength={100} className="field" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
           </FormField>
-          <FormField label="الوصف">
+          <FormField label={t('الوصف')}>
             <textarea maxLength={500} className="field min-h-24" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           </FormField>
           <label className="flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} /> التصنيف نشط
-          </label>
+            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} />{t('التصنيف نشط')}</label>
           {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
-          <button disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+          <button disabled={saving} className="btn-primary">{saving ? t('جارٍ الحفظ...') : t('حفظ')}</button>
         </form>
       </Modal>
 
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="حذف التصنيف"
-        message="لا يمكن حذف تصنيف مرتبط بمنتجات. احذف أو غيّر تصنيف المنتجات أولاً."
+        title={t('حذف التصنيف')}
+        message={t('لا يمكن حذف تصنيف مرتبط بمنتجات. احذف أو غيّر تصنيف المنتجات أولاً.')}
         onConfirm={confirmDelete}
       />
     </>

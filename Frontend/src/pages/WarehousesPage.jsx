@@ -8,10 +8,11 @@ import EmptyState from '../components/EmptyState'
 import { useApp } from '../context/AppContext'
 import { api, getAllPages } from '../lib/api'
 import { number } from '../lib/utils'
+import { useT } from '../i18n'
 
 const emptyForm = { name: '', location: '', isActive: true }
 
-export default function WarehousesPage() {
+export default function WarehousesPage() { const t = useT();
   const { user } = useApp()
   const isManager = user?.role === 'Manager'
 
@@ -70,11 +71,11 @@ export default function WarehousesPage() {
       if (editing) await api.put(`/api/warehouses/${editing.warehouseId}`, body)
       else await api.post('/api/warehouses', body)
       setOpen(false)
-      setNotice(editing ? 'تم تعديل المخزن' : 'تمت إضافة المخزن')
+      setNotice(editing ? t('تم تعديل المخزن') : t('تمت إضافة المخزن'))
       load()
     } catch (err) {
       setFormError(err.status === 409
-        ? `فيه مخزن بنفس الاسم «${body.name}» بالفعل في شركتك.`
+        ? t('فيه مخزن بنفس الاسم «{{p1}}» بالفعل في شركتك.', { p1: body.name })
         : err.message)
     } finally {
       setSaving(false)
@@ -97,11 +98,11 @@ export default function WarehousesPage() {
     setError('')
     try {
       await api.delete(`/api/warehouses/${target.warehouseId}`)
-      setNotice('تم حذف المخزن')
+      setNotice(t('تم حذف المخزن'))
       load()
     } catch (err) {
       setError(err.status === 409
-        ? 'المخزن ده عليه أرصدة أو حركات مخزون، فمينفعش يتحذف. أوقفه بدل الحذف.'
+        ? t('المخزن ده عليه أرصدة أو حركات مخزون، فمينفعش يتحذف. أوقفه بدل الحذف.')
         : err.message)
     }
   }
@@ -109,12 +110,11 @@ export default function WarehousesPage() {
   return (
     <>
       <PageHeader
-        title="إدارة المخازن"
-        description="إدارة مواقع التخزين ومتابعة إجمالي الرصيد في كل مخزن."
+        title={t('إدارة المخازن')}
+        description={t('إدارة مواقع التخزين ومتابعة إجمالي الرصيد في كل مخزن.')}
         action={isManager && (
           <button className="btn-primary flex items-center gap-2" onClick={() => start()}>
-            <Plus size={18} /> إضافة مخزن
-          </button>
+            <Plus size={18} />{t('إضافة مخزن')}</button>
         )}
       />
 
@@ -122,7 +122,7 @@ export default function WarehousesPage() {
       {notice && <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">{notice}</div>}
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل المخازن...</p>
+        <p className="py-10 text-center text-sm text-slate-400">{t('جارٍ تحميل المخازن...')}</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {warehouses.map(w => (
@@ -131,8 +131,8 @@ export default function WarehousesPage() {
                 <div className="rounded-2xl bg-blue-50 p-3 text-blue-700"><Warehouse size={23} /></div>
                 {isManager && (
                   <div className="flex gap-1">
-                    <button className="btn-ghost" title="تعديل" onClick={() => start(w)}><Edit3 size={16} /></button>
-                    <button className="btn-ghost hover:text-rose-600" title="حذف" onClick={() => setDeleting(w)}><Trash2 size={16} /></button>
+                    <button className="btn-ghost" title={t('تعديل')} onClick={() => start(w)}><Edit3 size={16} /></button>
+                    <button className="btn-ghost hover:text-rose-600" title={t('حذف')} onClick={() => setDeleting(w)}><Trash2 size={16} /></button>
                   </div>
                 )}
               </div>
@@ -141,22 +141,22 @@ export default function WarehousesPage() {
                 {isManager ? (
                   <button
                     className={`badge ${w.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
-                    title="تغيير حالة المخزن"
+                    title={t('تغيير حالة المخزن')}
                     onClick={() => toggleStatus(w)}
                   >
-                    {w.isActive ? 'نشط' : 'موقوف'}
+                    {w.isActive ? t('نشط') : t('موقوف')}
                   </button>
                 ) : (
                   <span className={`badge ${w.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                    {w.isActive ? 'نشط' : 'موقوف'}
+                    {w.isActive ? t('نشط') : t('موقوف')}
                   </span>
                 )}
               </div>
               <p className="mt-2 flex items-center gap-2 text-sm text-slate-400">
-                <MapPin size={15} />{w.location || 'لم يتم تحديد الموقع'}
+                <MapPin size={15} />{w.location || t('لم يتم تحديد الموقع')}
               </p>
               <div className="mt-5 flex items-center justify-between rounded-xl bg-slate-50 p-3">
-                <span className="text-xs text-slate-500">إجمالي الوحدات</span>
+                <span className="text-xs text-slate-500">{t('إجمالي الوحدات')}</span>
                 <b className="text-lg text-teal-700">{number(stockByWarehouse[w.warehouseId] || 0)}</b>
               </div>
             </div>
@@ -164,29 +164,28 @@ export default function WarehousesPage() {
         </div>
       )}
 
-      {!loading && !warehouses.length && <EmptyState title="لا توجد مخازن" description="ابدأ بإضافة أول مخزن قبل تسجيل حركات المخزون." />}
+      {!loading && !warehouses.length && <EmptyState title={t('لا توجد مخازن')} description={t('ابدأ بإضافة أول مخزن قبل تسجيل حركات المخزون.')} />}
 
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'تعديل المخزن' : 'إضافة مخزن جديد'}>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? t('تعديل المخزن') : t('إضافة مخزن جديد')}>
         <form onSubmit={save} className="space-y-4">
-          <FormField label="اسم المخزن" required>
+          <FormField label={t('اسم المخزن')} required>
             <input required maxLength={100} className="field" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
           </FormField>
-          <FormField label="الموقع">
+          <FormField label={t('الموقع')}>
             <input maxLength={150} className="field" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
           </FormField>
           <label className="flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} /> المخزن نشط
-          </label>
+            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} />{t('المخزن نشط')}</label>
           {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
-          <button disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ المخزن'}</button>
+          <button disabled={saving} className="btn-primary">{saving ? t('جارٍ الحفظ...') : t('حفظ المخزن')}</button>
         </form>
       </Modal>
 
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="حذف المخزن"
-        message="لا يمكن حذف مخزن عليه أرصدة أو حركات مخزون مرتبطة به."
+        title={t('حذف المخزن')}
+        message={t('لا يمكن حذف مخزن عليه أرصدة أو حركات مخزون مرتبطة به.')}
         onConfirm={confirmDelete}
       />
     </>

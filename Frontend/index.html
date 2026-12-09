@@ -9,6 +9,15 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      // بنقرأ اللغة المحفوظة قبل أول رسم عشان الصفحة متظهرش عربي لحظة ثم تتقلب إنجليزي.
+      try {
+        if (localStorage.getItem('supplyiq_lang') === 'en') {
+          document.documentElement.lang = 'en'
+          document.documentElement.dir = 'ltr'
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

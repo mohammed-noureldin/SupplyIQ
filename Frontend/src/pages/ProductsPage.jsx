@@ -9,10 +9,11 @@ import EmptyState from '../components/EmptyState'
 import { useApp } from '../context/AppContext'
 import { api, getAllPages } from '../lib/api'
 import { currency, number } from '../lib/utils'
+import { useT } from '../i18n'
 
 const emptyForm = { name: '', code: '', barcode: '', description: '', categoryId: '', unit: 'قطعة', price: '', minStockLevel: '10', isActive: true }
 
-export default function ProductsPage() {
+export default function ProductsPage() { const t = useT();
   const { user } = useApp()
   const isManager = user?.role === 'Manager'
 
@@ -106,11 +107,11 @@ export default function ProductsPage() {
       if (editing) await api.put(`/api/products/${editing.productId}`, body)
       else await api.post('/api/products', body)
       setOpen(false)
-      setNotice(editing ? 'تم تعديل المنتج' : 'تمت إضافة المنتج')
+      setNotice(editing ? t('تم تعديل المنتج') : t('تمت إضافة المنتج'))
       load()
     } catch (err) {
       setFormError(err.status === 409
-        ? 'فيه منتج تاني بنفس الكود أو الباركود في شركتك. غيّر الكود.'
+        ? t('فيه منتج تاني بنفس الكود أو الباركود في شركتك. غيّر الكود.')
         : err.message)
     } finally {
       setSaving(false)
@@ -133,12 +134,12 @@ export default function ProductsPage() {
     setError('')
     try {
       await api.delete(`/api/products/${target.productId}`)
-      setNotice('تم حذف المنتج')
+      setNotice(t('تم حذف المنتج'))
       load()
     } catch (err) {
       // 409 معناها المنتج عليه حركات أو أرصدة، فالباك إند بيرفض الحذف
       setError(err.status === 409
-        ? 'المنتج ده عليه حركات أو أرصدة مخزون، فمينفعش يتحذف. اعمل له إخفاء (غير نشط) بدل الحذف.'
+        ? t('المنتج ده عليه حركات أو أرصدة مخزون، فمينفعش يتحذف. اعمل له إخفاء (غير نشط) بدل الحذف.')
         : err.message)
     }
   }
@@ -146,12 +147,11 @@ export default function ProductsPage() {
   return (
     <>
       <PageHeader
-        title="إدارة المنتجات"
-        description="إضافة المنتجات وتصنيفها ومتابعة أسعارها وحدود إعادة الطلب."
+        title={t('إدارة المنتجات')}
+        description={t('إضافة المنتجات وتصنيفها ومتابعة أسعارها وحدود إعادة الطلب.')}
         action={isManager && (
           <button className="btn-primary flex items-center gap-2" onClick={startAdd}>
-            <Plus size={18} /> إضافة منتج
-          </button>
+            <Plus size={18} />{t('إضافة منتج')}</button>
         )}
       />
 
@@ -160,22 +160,22 @@ export default function ProductsPage() {
 
       <div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4">
         <div className="mb-4 flex flex-wrap gap-3">
-          <SearchBar value={query} onChange={setQuery} placeholder="ابحث بالاسم أو كود المنتج..." />
+          <SearchBar value={query} onChange={setQuery} placeholder={t('ابحث بالاسم أو كود المنتج...')} />
           <select className="field max-w-[220px]" value={category} onChange={e => setCategory(e.target.value)}>
-            <option value="all">كل التصنيفات</option>
+            <option value="all">{t('كل التصنيفات')}</option>
             {categories.map(c => <option key={c.categoryId} value={c.categoryId}>{c.name}</option>)}
           </select>
           <span className="self-center text-xs text-slate-400">{rows.length} منتج</span>
         </div>
 
         {loading ? (
-          <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل المنتجات...</p>
+          <p className="py-10 text-center text-sm text-slate-400">{t('جارٍ تحميل المنتجات...')}</p>
         ) : rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-right">
               <thead className="table-head">
                 <tr>
-                  {['المنتج', 'كود المنتج', 'التصنيف', 'الوحدة', 'سعر الوحدة', 'الرصيد الحالي', 'حد الطلب', 'الحالة', 'إجراءات'].map(x => (
+                  {[t('المنتج'), t('كود المنتج'), t('التصنيف'), t('الوحدة'), t('سعر الوحدة'), t('الرصيد الحالي'), t('حد الطلب'), t('الحالة'), t('إجراءات')].map(x => (
                     <th key={x} className="px-4 py-3">{x}</th>
                   ))}
                 </tr>
@@ -199,25 +199,25 @@ export default function ProductsPage() {
                       {isManager ? (
                         <button
                           className={`badge ${p.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
-                          title="تغيير حالة المنتج"
+                          title={t('تغيير حالة المنتج')}
                           onClick={() => toggleStatus(p)}
                         >
-                          {p.isActive ? 'نشط' : 'مخفي'}
+                          {p.isActive ? t('نشط') : t('مخفي')}
                         </button>
                       ) : (
                         <span className={`badge ${p.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                          {p.isActive ? 'نشط' : 'مخفي'}
+                          {p.isActive ? t('نشط') : t('مخفي')}
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-4">
                       {isManager ? (
                         <div className="flex gap-1">
-                          <button className="btn-ghost" title="تعديل" onClick={() => startEdit(p)}><Edit3 size={16} /></button>
-                          <button className="btn-ghost hover:text-rose-600" title="حذف" onClick={() => setDeleting(p)}><Trash2 size={16} /></button>
+                          <button className="btn-ghost" title={t('تعديل')} onClick={() => startEdit(p)}><Edit3 size={16} /></button>
+                          <button className="btn-ghost hover:text-rose-600" title={t('حذف')} onClick={() => setDeleting(p)}><Trash2 size={16} /></button>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">للمدير فقط</span>
+                        <span className="text-xs text-slate-400">{t('للمدير فقط')}</span>
                       )}
                     </td>
                   </tr>
@@ -226,48 +226,47 @@ export default function ProductsPage() {
             </table>
           </div>
         ) : (
-          <EmptyState title="لا توجد منتجات مطابقة" description="جرّب تغيير البحث أو أضف منتجاً جديداً." />
+          <EmptyState title={t('لا توجد منتجات مطابقة')} description={t('جرّب تغيير البحث أو أضف منتجاً جديداً.')} />
         )}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? t('تعديل المنتج') : t('إضافة منتج جديد')}>
         <form onSubmit={save} className="space-y-4">
-          <FormField label="اسم المنتج" required>
-            <input required maxLength={150} className="field" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="مثال: ورق تصوير A4" />
+          <FormField label={t('اسم المنتج')} required>
+            <input required maxLength={150} className="field" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder={t('مثال: ورق تصوير A4')} />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="كود المنتج" required>
+            <FormField label={t('كود المنتج')} required>
               <input required maxLength={50} className="field" dir="ltr" value={form.code} onChange={e => setForm({ ...form, code: e.target.value })} placeholder="PAP-A4-001" />
             </FormField>
-            <FormField label="الباركود">
+            <FormField label={t('الباركود')}>
               <input maxLength={50} className="field" dir="ltr" value={form.barcode} onChange={e => setForm({ ...form, barcode: e.target.value })} placeholder="6221234567890" />
             </FormField>
-            <FormField label="التصنيف" required>
+            <FormField label={t('التصنيف')} required>
               <select required className="field" value={form.categoryId} onChange={e => setForm({ ...form, categoryId: e.target.value })}>
-                <option value="">اختر تصنيفاً</option>
+                <option value="">{t('اختر تصنيفاً')}</option>
                 {categories.map(c => <option key={c.categoryId} value={c.categoryId}>{c.name}</option>)}
               </select>
             </FormField>
-            <FormField label="الوحدة" required>
-              <input required maxLength={20} className="field" value={form.unit} onChange={e => setForm({ ...form, unit: e.target.value })} placeholder="قطعة / علبة / كرتونة" />
+            <FormField label={t('الوحدة')} required>
+              <input required maxLength={20} className="field" value={form.unit} onChange={e => setForm({ ...form, unit: e.target.value })} placeholder={t('قطعة / علبة / كرتونة')} />
             </FormField>
-            <FormField label="سعر الوحدة (جنيه)" required>
+            <FormField label={t('سعر الوحدة (جنيه)')} required>
               <input required min="0" step="0.01" type="number" className="field" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} />
             </FormField>
-            <FormField label="حد إعادة الطلب" required>
+            <FormField label={t('حد إعادة الطلب')} required>
               <input required min="0" type="number" className="field" value={form.minStockLevel} onChange={e => setForm({ ...form, minStockLevel: e.target.value })} />
             </FormField>
           </div>
-          <FormField label="الوصف">
+          <FormField label={t('الوصف')}>
             <textarea maxLength={1000} className="field min-h-20" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           </FormField>
           <label className="flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} /> المنتج نشط
-          </label>
+            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} />{t('المنتج نشط')}</label>
           {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
           <div className="flex gap-2 pt-2">
-            <button disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ المنتج'}</button>
-            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>إلغاء</button>
+            <button disabled={saving} className="btn-primary">{saving ? t('جارٍ الحفظ...') : t('حفظ المنتج')}</button>
+            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>{t('إلغاء')}</button>
           </div>
         </form>
       </Modal>
@@ -275,8 +274,8 @@ export default function ProductsPage() {
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="حذف المنتج"
-        message={`هل تريد حذف المنتج ${deleting?.name}؟ لو كان مرتبطاً بحركات أو أرصدة مخزون، السيرفر هيرفض الحذف وهيطلب منك إخفاؤه بدلاً من ذلك.`}
+        title={t('حذف المنتج')}
+        message={t('هل تريد حذف المنتج {{p1}}؟ لو كان مرتبطاً بحركات أو أرصدة مخزون، السيرفر هيرفض الحذف وهيطلب منك إخفاؤه بدلاً من ذلك.', { p1: deleting?.name })}
         onConfirm={confirmDelete}
       />
     </>

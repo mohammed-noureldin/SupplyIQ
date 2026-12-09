@@ -7,10 +7,11 @@ import EmptyState from '../components/EmptyState'
 import { useApp } from '../context/AppContext'
 import { api, getAllPages } from '../lib/api'
 import { dateShort, roleLabel } from '../lib/utils'
+import { useT } from '../i18n'
 
 const emptyForm = { fullName: '', email: '', password: '', role: 'PurchasingOfficer' }
 
-export default function UsersPage() {
+export default function UsersPage() { const t = useT();
   const { user } = useApp()
 
   const [users, setUsers] = useState([])
@@ -49,11 +50,11 @@ export default function UsersPage() {
         role: form.role,
       })
       setOpen(false)
-      setNotice('تمت إضافة المستخدم')
+      setNotice(t('تمت إضافة المستخدم'))
       load()
     } catch (err) {
       setFormError(err.status === 409
-        ? 'البريد الإلكتروني ده مستخدم بالفعل. جرّب بريد تاني.'
+        ? t('البريد الإلكتروني ده مستخدم بالفعل. جرّب بريد تاني.')
         : err.message)
     } finally {
       setSaving(false)
@@ -76,12 +77,11 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader
-        title="إدارة المستخدمين"
-        description="إضافة حسابات الشركة وتحديد الأدوار والصلاحيات."
+        title={t('إدارة المستخدمين')}
+        description={t('إضافة حسابات الشركة وتحديد الأدوار والصلاحيات.')}
         action={
           <button className="btn-primary flex items-center gap-2" onClick={() => { setForm(emptyForm); setFormError(''); setOpen(true) }}>
-            <Plus size={18} /> مستخدم جديد
-          </button>
+            <Plus size={18} /> {t('مستخدم جديد')}</button>
         }
       />
 
@@ -90,12 +90,12 @@ export default function UsersPage() {
 
       <div className="card-shadow overflow-hidden rounded-2xl border border-slate-100 bg-white">
         {loading ? (
-          <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل المستخدمين...</p>
+          <p className="py-10 text-center text-sm text-slate-400">{t('جارٍ تحميل المستخدمين...')}</p>
         ) : users.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[750px] text-right">
               <thead className="table-head">
-                <tr>{['المستخدم', 'البريد الإلكتروني', 'الدور', 'تاريخ الإنشاء', 'الحالة', 'إجراء'].map(x => <th key={x} className="px-5 py-4">{x}</th>)}</tr>
+                <tr>{[t('المستخدم'), t('البريد الإلكتروني'), t('الدور'), t('تاريخ الإنشاء'), t('الحالة'), t('إجراء')].map(x => <th key={x} className="px-5 py-4">{x}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {users.map(u => (
@@ -104,7 +104,7 @@ export default function UsersPage() {
                       <div className="flex items-center gap-3">
                         <div className="rounded-xl bg-teal-50 p-2 text-teal-700"><UserRound size={18} /></div>
                         <b>{u.fullName}</b>
-                        {u.id === user?.id && <span className="badge bg-teal-50 text-teal-700">أنت</span>}
+                        {u.id === user?.id && <span className="badge bg-teal-50 text-teal-700">{t('أنت')}</span>}
                       </div>
                     </td>
                     <td className="px-5 py-4 text-slate-500" dir="ltr">{u.email}</td>
@@ -116,7 +116,7 @@ export default function UsersPage() {
                     <td className="px-5 py-4 text-slate-500">{dateShort(u.createdAt)}</td>
                     <td className="px-5 py-4">
                       <span className={`badge ${u.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                        {u.isActive ? 'نشط' : 'موقوف'}
+                        {u.isActive ? t('نشط') : t('موقوف')}
                       </span>
                     </td>
                     <td className="px-5 py-4">
@@ -125,11 +125,11 @@ export default function UsersPage() {
                           className={u.isActive ? 'btn-ghost text-rose-600' : 'btn-ghost text-emerald-700'}
                           onClick={() => toggleStatus(u)}
                         >
-                          {u.isActive ? 'إيقاف الحساب' : 'تفعيل الحساب'}
+                          {u.isActive ? t('إيقاف الحساب') : t('تفعيل الحساب')}
                         </button>
                       ) : (
                         <span className="text-xs text-slate-400">
-                          {u.id === user?.id ? 'حسابك' : 'حساب مدير'}
+                          {u.id === user?.id ? t('حسابك') : t('حساب مدير')}
                         </span>
                       )}
                     </td>
@@ -139,37 +139,33 @@ export default function UsersPage() {
             </table>
           </div>
         ) : (
-          <EmptyState title="لا يوجد مستخدمون" description="أضف أول مستخدم للشركة." />
+          <EmptyState title={t('لا يوجد مستخدمون')} description={t('أضف أول مستخدم للشركة.')} />
         )}
       </div>
 
       <div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
-        <b>ملاحظة:</b> الـAPI بيسمح بإنشاء مستخدم وإيقافه/تفعيله بس. تعديل بيانات مستخدم موجود أو حذفه مش متاح في الـendpoints الحالية،
-        وكذلك إنشاء حساب مدير جديد — المدير بيتعمل وقت تسجيل الشركة.
-      </div>
+        <b>{t('ملاحظة:')}</b> {t('الـAPI بيسمح بإنشاء مستخدم وإيقافه/تفعيله بس. تعديل بيانات مستخدم موجود أو حذفه مش متاح في الـendpoints الحالية، وكذلك إنشاء حساب مدير جديد — المدير بيتعمل وقت تسجيل الشركة.')}</div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="إضافة مستخدم">
+      <Modal open={open} onClose={() => setOpen(false)} title={t('إضافة مستخدم')}>
         <form onSubmit={save} className="space-y-4">
-          <FormField label="الاسم بالكامل" required>
+          <FormField label={t('الاسم بالكامل')} required>
             <input required maxLength={100} className="field" value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} />
           </FormField>
-          <FormField label="البريد الإلكتروني" required>
+          <FormField label={t('البريد الإلكتروني')} required>
             <input required type="email" maxLength={256} className="field" dir="ltr" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
           </FormField>
-          <FormField label="كلمة المرور" required>
+          <FormField label={t('كلمة المرور')} required>
             <input required type="password" minLength={8} maxLength={100} className="field" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
           </FormField>
-          <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-500">
-            كلمة المرور: 8 أحرف على الأقل، وفيها حرف كبير وحرف صغير ورقم.
-          </p>
-          <FormField label="الدور" required>
+          <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-500">{t('كلمة المرور: 8 أحرف على الأقل، وفيها حرف كبير وحرف صغير ورقم.')}</p>
+          <FormField label={t('الدور')} required>
             <select className="field" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
-              <option value="PurchasingOfficer">مسؤول مشتريات</option>
-              <option value="WarehouseKeeper">أمين مخزن</option>
+              <option value="PurchasingOfficer">{t('مسؤول مشتريات')}</option>
+              <option value="WarehouseKeeper">{t('أمين مخزن')}</option>
             </select>
           </FormField>
           {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
-          <button disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ المستخدم'}</button>
+          <button disabled={saving} className="btn-primary">{saving ? t('جارٍ الحفظ...') : t('حفظ المستخدم')}</button>
         </form>
       </Modal>
     </>

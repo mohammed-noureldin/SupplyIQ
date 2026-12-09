@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Boxes, Building2, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { useT } from '../i18n'
 
 // الباك إند بيسجل الشركة ومديرها في خطوة واحدة (POST /api/auth/register)
 const fields = [
@@ -12,7 +13,7 @@ const fields = [
   { name: 'password', label: 'كلمة المرور', placeholder: '8 أحرف على الأقل', icon: LockKeyhole, type: 'password', maxLength: 100 },
 ]
 
-export default function RegisterPage() {
+export default function RegisterPage() { const t = useT();
   const { registerCompany } = useApp()
   const navigate = useNavigate()
   const [form, setForm] = useState({ companyName: '', companyEmail: '', fullName: '', email: '', password: '' })
@@ -37,15 +38,15 @@ export default function RegisterPage() {
         <div className="mb-7 flex items-center gap-3">
           <div className="rounded-2xl bg-teal-600 p-3 text-white"><Boxes /></div>
           <div>
-            <h1 className="text-xl font-extrabold">إنشاء شركة جديدة</h1>
-            <p className="text-xs text-slate-400">ابدأ مساحة عمل SupplyIQ الخاصة بك</p>
+            <h1 className="text-xl font-extrabold">{t('إنشاء شركة جديدة')}</h1>
+            <p className="text-xs text-slate-400">{t('ابدأ مساحة عمل SupplyIQ الخاصة بك')}</p>
           </div>
         </div>
 
         <form onSubmit={submit} className="space-y-4">
           {fields.map(f => (
             <div key={f.name}>
-              <label htmlFor={f.name} className="mb-2 block text-sm font-bold">{f.label}</label>
+              <label htmlFor={f.name} className="mb-2 block text-sm font-bold">{t(f.label)}</label>
               <div className="relative">
                 <f.icon size={17} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
@@ -58,29 +59,24 @@ export default function RegisterPage() {
                   value={form[f.name]}
                   onChange={change}
                   className="field pr-11"
-                  placeholder={f.placeholder}
+                  placeholder={t(f.placeholder)}
                 />
               </div>
             </div>
           ))}
 
-          <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-500">
-            كلمة المرور: 8 أحرف على الأقل، وفيها حرف كبير وحرف صغير ورقم.
-          </p>
+          <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-500">{t('كلمة المرور: 8 أحرف على الأقل، وفيها حرف كبير وحرف صغير ورقم.')}</p>
 
           {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
           <button disabled={loading} className="btn-primary w-full py-3">
-            {loading ? 'جارٍ إنشاء الحساب...' : 'إنشاء الحساب والدخول'}
+            {loading ? t('جارٍ إنشاء الحساب...') : t('إنشاء الحساب والدخول')}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-500">
-          لديك حساب؟ <Link to="/login" className="font-bold text-teal-700">تسجيل الدخول</Link>
+        <p className="mt-6 text-center text-sm text-slate-500">{t('لديك حساب؟')} <Link to="/login" className="font-bold text-teal-700">{t('تسجيل الدخول')}</Link>
         </p>
-        <p className="mt-4 text-center text-xs text-slate-400">
-          بعد التسجيل، ابدأ بإضافة تصنيف ثم مخزن، لأن المنتج لازم يكون له تصنيف.
-        </p>
+        <p className="mt-4 text-center text-xs text-slate-400">{t('بعد التسجيل، ابدأ بإضافة تصنيف ثم مخزن، لأن المنتج لازم يكون له تصنيف.')}</p>
       </div>
     </div>
   )

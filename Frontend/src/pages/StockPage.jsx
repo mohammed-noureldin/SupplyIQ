@@ -8,10 +8,11 @@ import StatusBadge from '../components/StatusBadge'
 import { useApp } from '../context/AppContext'
 import { api, getAllPages } from '../lib/api'
 import { dateTime, number } from '../lib/utils'
+import { useT } from '../i18n'
 
 const emptyForm = { productId: '', type: 'IN', quantity: 1, fromWarehouseId: '', toWarehouseId: '', reason: '' }
 
-export default function StockPage() {
+export default function StockPage() { const t = useT();
   const { user } = useApp()
   // تسجيل الحركات مسموح للمدير وأمين المخزن بس (زي [Authorize] في StockController)
   const canRecord = user?.role === 'Manager' || user?.role === 'WarehouseKeeper'
@@ -104,7 +105,7 @@ export default function StockPage() {
     } catch (err) {
       // 409 من الباك إند هنا معناها تعارض تحديث على نفس الرصيد (RowVersion)
       setFormError(err.status === 409
-        ? 'حاول تاني، حد تاني عدّل نفس الرصيد في نفس اللحظة'
+        ? t('حاول تاني، حد تاني عدّل نفس الرصيد في نفس اللحظة')
         : err.message)
     } finally {
       setSaving(false)
@@ -114,19 +115,18 @@ export default function StockPage() {
   return (
     <>
       <PageHeader
-        title="أرصدة المخزون"
-        description="متابعة رصيد كل منتج في كل مخزن وتسجيل الإضافة والصرف والتحويل."
+        title={t('أرصدة المخزون')}
+        description={t('متابعة رصيد كل منتج في كل مخزن وتسجيل الإضافة والصرف والتحويل.')}
         action={canRecord && (
           <button className="btn-primary flex items-center gap-2" onClick={startMovement}>
-            <Plus size={18} /> حركة مخزون جديدة
-          </button>
+            <Plus size={18} />{t('حركة مخزون جديدة')}</button>
         )}
       />
 
       {error && <div className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
 
       <div className="mb-4 flex gap-2 rounded-xl bg-slate-100 p-1.5 sm:w-fit">
-        {[['balances', 'الأرصدة'], ['movements', 'سجل الحركات'], ['low', 'تحت حد الطلب']].map(([key, label]) => (
+        {[['balances', t('الأرصدة')], ['movements', t('سجل الحركات')], ['low', t('تحت حد الطلب')]].map(([key, label]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -139,19 +139,19 @@ export default function StockPage() {
 
       <div className="card-shadow rounded-2xl border border-slate-100 bg-white p-4">
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <SearchBar value={query} onChange={setQuery} placeholder="ابحث عن منتج..." />
+          <SearchBar value={query} onChange={setQuery} placeholder={t('ابحث عن منتج...')} />
           <span className="text-xs text-slate-400">
             {tab === 'balances' ? balanceRows.length : tab === 'movements' ? movementRows.length : lowStockRows.length} سجل
           </span>
         </div>
 
         {loading ? (
-          <p className="py-10 text-center text-sm text-slate-400">جارٍ تحميل بيانات المخزون...</p>
+          <p className="py-10 text-center text-sm text-slate-400">{t('جارٍ تحميل بيانات المخزون...')}</p>
         ) : tab === 'balances' ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-right">
               <thead className="table-head">
-                <tr>{['المنتج', 'كود المنتج', 'المخزن', 'الرصيد', 'إجمالي المنتج', 'الحالة'].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
+                <tr>{[t('المنتج'), t('كود المنتج'), t('المخزن'), t('الرصيد'), t('إجمالي المنتج'), t('الحالة')].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {balanceRows.map(b => (
@@ -163,20 +163,20 @@ export default function StockPage() {
                     <td className="px-4 py-4 text-slate-600">{number(b.totalProductQuantity)}</td>
                     <td className="px-4 py-4">
                       {b.isLowStock
-                        ? <span className="badge bg-rose-50 text-rose-700">منخفض</span>
-                        : <span className="badge bg-emerald-50 text-emerald-700">متاح</span>}
+                        ? <span className="badge bg-rose-50 text-rose-700">{t('منخفض')}</span>
+                        : <span className="badge bg-emerald-50 text-emerald-700">{t('متاح')}</span>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {!balanceRows.length && <p className="py-8 text-center text-sm text-slate-400">لا توجد أرصدة مسجلة بعد. سجّل حركة إضافة للمخزون الأول.</p>}
+            {!balanceRows.length && <p className="py-8 text-center text-sm text-slate-400">{t('لا توجد أرصدة مسجلة بعد. سجّل حركة إضافة للمخزون الأول.')}</p>}
           </div>
         ) : tab === 'movements' ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-right">
               <thead className="table-head">
-                <tr>{['المنتج', 'نوع الحركة', 'الكمية', 'من مخزن', 'إلى مخزن', 'التاريخ', 'ملاحظات'].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
+                <tr>{[t('المنتج'), t('نوع الحركة'), t('الكمية'), t('من مخزن'), t('إلى مخزن'), t('التاريخ'), t('ملاحظات')].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {movementRows.map(m => (
@@ -192,13 +192,13 @@ export default function StockPage() {
                 ))}
               </tbody>
             </table>
-            {!movementRows.length && <p className="py-8 text-center text-sm text-slate-400">لا توجد حركات مخزون بعد.</p>}
+            {!movementRows.length && <p className="py-8 text-center text-sm text-slate-400">{t('لا توجد حركات مخزون بعد.')}</p>}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-right">
               <thead className="table-head">
-                <tr>{['المنتج', 'كود المنتج', 'الرصيد الكلي', 'حد الطلب', 'عدد المخازن'].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
+                <tr>{[t('المنتج'), t('كود المنتج'), t('الرصيد الكلي'), t('حد الطلب'), t('عدد المخازن')].map(x => <th key={x} className="px-4 py-3">{x}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {lowStockRows.map(p => (
@@ -216,52 +216,52 @@ export default function StockPage() {
                 ))}
               </tbody>
             </table>
-            {!lowStockRows.length && <p className="py-8 text-center text-sm text-slate-400">كل المنتجات فوق حد إعادة الطلب.</p>}
+            {!lowStockRows.length && <p className="py-8 text-center text-sm text-slate-400">{t('كل المنتجات فوق حد إعادة الطلب.')}</p>}
           </div>
         )}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="تسجيل حركة مخزون" subtitle="سيتم تحديث الأرصدة وسجل الحركات معاً.">
+      <Modal open={open} onClose={() => setOpen(false)} title={t('تسجيل حركة مخزون')} subtitle={t('سيتم تحديث الأرصدة وسجل الحركات معاً.')}>
         <form onSubmit={save} className="space-y-4">
-          <FormField label="المنتج" required>
+          <FormField label={t('المنتج')} required>
             <select required className="field" value={form.productId} onChange={e => setForm({ ...form, productId: e.target.value })}>
-              <option value="">اختر منتجاً</option>
+              <option value="">{t('اختر منتجاً')}</option>
               {activeProducts.map(p => <option key={p.productId} value={p.productId}>{p.name}</option>)}
             </select>
           </FormField>
-          <FormField label="نوع الحركة" required>
+          <FormField label={t('نوع الحركة')} required>
             <select className="field" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
-              <option value="IN">إضافة للمخزون</option>
-              <option value="OUT">صرف من المخزون</option>
-              <option value="TRANSFER">تحويل بين المخازن</option>
+              <option value="IN">{t('إضافة للمخزون')}</option>
+              <option value="OUT">{t('صرف من المخزون')}</option>
+              <option value="TRANSFER">{t('تحويل بين المخازن')}</option>
             </select>
           </FormField>
-          <FormField label="الكمية" required>
+          <FormField label={t('الكمية')} required>
             <input type="number" min="1" required className="field" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} />
           </FormField>
           {form.type !== 'IN' && (
-            <FormField label="من مخزن" required>
+            <FormField label={t('من مخزن')} required>
               <select required className="field" value={form.fromWarehouseId} onChange={e => setForm({ ...form, fromWarehouseId: e.target.value })}>
-                <option value="">اختر مخزناً</option>
+                <option value="">{t('اختر مخزناً')}</option>
                 {activeWarehouses.map(w => <option key={w.warehouseId} value={w.warehouseId}>{w.name}</option>)}
               </select>
             </FormField>
           )}
           {form.type !== 'OUT' && (
-            <FormField label="إلى مخزن" required>
+            <FormField label={t('إلى مخزن')} required>
               <select required className="field" value={form.toWarehouseId} onChange={e => setForm({ ...form, toWarehouseId: e.target.value })}>
-                <option value="">اختر مخزناً</option>
+                <option value="">{t('اختر مخزناً')}</option>
                 {activeWarehouses.map(w => <option key={w.warehouseId} value={w.warehouseId}>{w.name}</option>)}
               </select>
             </FormField>
           )}
-          <FormField label="ملاحظات">
+          <FormField label={t('ملاحظات')}>
             <textarea maxLength={200} className="field min-h-20" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
           </FormField>
           {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
           <div className="flex gap-2">
-            <button disabled={saving} className="btn-primary">{saving ? 'جارٍ التنفيذ...' : 'تنفيذ الحركة'}</button>
-            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>إلغاء</button>
+            <button disabled={saving} className="btn-primary">{saving ? t('جارٍ التنفيذ...') : t('تنفيذ الحركة')}</button>
+            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>{t('إلغاء')}</button>
           </div>
         </form>
       </Modal>

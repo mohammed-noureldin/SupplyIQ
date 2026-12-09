@@ -3,6 +3,7 @@ import { Activity, Bell, Boxes, Building2, ChevronLeft, ClipboardList, FileText,
 import { useState } from 'react'
 import { useApp } from '../context/AppContext'
 import { roleLabel } from '../lib/utils'
+import { LanguageToggle, locale, useT } from '../i18n'
 
 const nav = [
   { to: '/', label: 'لوحة التحكم', icon: LayoutDashboard },
@@ -19,6 +20,7 @@ const nav = [
 ]
 
 export default function AppLayout() {
+  const t = useT()
   const { user, logout } = useApp()
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
@@ -39,10 +41,10 @@ export default function AppLayout() {
         <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
           <div className="flex items-center gap-2">
             <Building2 size={16} className="text-teal-300" />
-            <span className="text-xs font-bold text-slate-200">الشركة الحالية</span>
+            <span className="text-xs font-bold text-slate-200">{t('الشركة الحالية')}</span>
           </div>
-          <p className="mt-2 truncate text-sm font-bold text-white">{user?.companyName || 'شركتي'}</p>
-          <p className="mt-1 text-[10px] text-slate-400">رقم الشركة: {user?.companyId ?? '—'}</p>
+          <p className="mt-2 truncate text-sm font-bold text-white">{user?.companyName || t('شركتي')}</p>
+          <p className="mt-1 text-[10px] text-slate-400">{t('رقم الشركة: {{p1}}', { p1: user?.companyId ?? '—' })}</p>
         </div>
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-5 scrollbar-thin">
@@ -55,21 +57,21 @@ export default function AppLayout() {
             className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition ${isActive ? 'bg-teal-500 text-white shadow-lg shadow-teal-950/20' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}
           >
             <item.icon size={18} />
-            <span className="flex-1">{item.label}</span>
+            <span className="flex-1">{t(item.label)}</span>
             {location.pathname === item.to && <ChevronLeft size={15} />}
           </NavLink>
         ))}
       </nav>
       <div className="border-t border-white/10 p-4">
         <div className="mb-3 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-teal-300 to-cyan-500 font-extrabold text-slate-900">{user?.fullName?.slice(0, 1) || 'م'}</div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-teal-300 to-cyan-500 font-extrabold text-slate-900">{user?.fullName?.slice(0, 1) || t('م')}</div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-white">{user?.fullName}</p>
             <p className="text-[11px] text-slate-400">{roleLabel(user?.role)}</p>
           </div>
         </div>
         <button onClick={() => { logout(); navigate('/login') }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-400 hover:bg-rose-500/10 hover:text-rose-300">
-          <LogOut size={17} /> تسجيل الخروج
+          <LogOut size={17} /> {t('تسجيل الخروج')}
         </button>
       </div>
     </>
@@ -77,25 +79,26 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-[#f5f8fa] md:flex">
-      <aside className="fixed inset-y-0 right-0 z-40 hidden w-[270px] flex-col bg-[#122b3a] md:flex">{side}</aside>
+      <aside className="app-sidebar fixed inset-y-0 right-0 z-40 hidden w-[270px] flex-col bg-[#122b3a] md:flex">{side}</aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 right-0 flex w-[285px] flex-col bg-[#122b3a]">{side}</aside>
+          <aside className="app-drawer absolute inset-y-0 right-0 flex w-[285px] flex-col bg-[#122b3a]">{side}</aside>
         </div>
       )}
-      <main className="min-w-0 flex-1 md:mr-[270px]">
+      <main className="app-main min-w-0 flex-1 md:mr-[270px]">
         <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-slate-100 bg-white/90 px-4 backdrop-blur md:px-8">
           <div className="flex items-center gap-3">
             <button className="btn-ghost md:hidden" onClick={() => setMobileOpen(true)}><Menu size={22} /></button>
             <div>
-              <p className="text-xs text-slate-400">SupplyIQ / {current?.label || 'الرئيسية'}</p>
-              <p className="font-bold text-slate-700">{current?.label || 'لوحة التحكم'}</p>
+              <p className="text-xs text-slate-400">SupplyIQ / {t(current?.label || 'الرئيسية')}</p>
+              <p className="font-bold text-slate-700">{t(current?.label || 'لوحة التحكم')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <LanguageToggle />
             <div className="hidden rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500 sm:block">
-              {new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              {new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
             </div>
             <button className="relative rounded-xl bg-slate-50 p-2.5 text-slate-500 hover:bg-teal-50 hover:text-teal-700" onClick={() => navigate('/recommendations')}>
               <Bell size={19} />
@@ -105,7 +108,7 @@ export default function AppLayout() {
           </div>
         </header>
         <div className="mx-auto max-w-[1600px] p-4 md:p-8"><Outlet /></div>
-        <footer className="px-8 pb-6 text-center text-[11px] text-slate-400">SupplyIQ · نظام إدارة المخزون والمشتريات · DEPI Full Stack .NET</footer>
+        <footer className="px-8 pb-6 text-center text-[11px] text-slate-400">{t('SupplyIQ · نظام إدارة المخزون والمشتريات · DEPI Full Stack .NET')}</footer>
       </main>
     </div>
   )

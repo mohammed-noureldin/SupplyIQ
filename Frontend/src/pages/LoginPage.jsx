@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { ArrowLeft, Boxes, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import { useT } from '../i18n'
 
-export default function LoginPage() {
+export default function LoginPage() { const t = useT();
   const { login } = useApp()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -37,16 +38,12 @@ export default function LoginPage() {
         </div>
         <div className="relative max-w-xl">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-teal-300/20 bg-teal-300/10 px-4 py-2 text-xs text-teal-200">
-            <ShieldCheck size={15} /> رؤية أوضح لمخزونك ومشترياتك
-          </div>
-          <h2 className="text-5xl font-extrabold leading-[1.4]">
-            تحكم في مخزونك.<br /><span className="text-teal-300">خطط لمشترياتك.</span>
+            <ShieldCheck size={15} /> {t('رؤية أوضح لمخزونك ومشترياتك')}</div>
+          <h2 className="text-5xl font-extrabold leading-[1.4]">{t('تحكم في مخزونك.')}<br /><span className="text-teal-300">{t('خطط لمشترياتك.')}</span>
           </h2>
-          <p className="mt-6 max-w-md text-lg leading-9 text-slate-300">
-            منصة موحدة لإدارة المنتجات والمخازن والموردين، مع تنبيهات وتوصيات تساعدك على اتخاذ قرارات أفضل.
-          </p>
+          <p className="mt-6 max-w-md text-lg leading-9 text-slate-300">{t('منصة موحدة لإدارة المنتجات والمخازن والموردين، مع تنبيهات وتوصيات تساعدك على اتخاذ قرارات أفضل.')}</p>
           <div className="mt-12 grid grid-cols-3 gap-3">
-            {[['01', 'إدارة المخزون'], ['02', 'دورة المشتريات'], ['03', 'توصيات ذكية']].map(x => (
+            {[['01', t('إدارة المخزون')], ['02', t('دورة المشتريات')], ['03', t('توصيات ذكية')]].map(x => (
               <div key={x[0]} className="rounded-2xl border border-white/10 bg-white/5 p-4">
                 <p className="text-xs text-teal-300">{x[0]}</p>
                 <p className="mt-2 text-sm font-bold">{x[1]}</p>
@@ -63,15 +60,13 @@ export default function LoginPage() {
             <div className="inline-flex rounded-2xl bg-teal-600 p-3 text-white"><Boxes size={27} /></div>
             <h1 className="mt-3 text-2xl font-extrabold">SupplyIQ</h1>
           </div>
-          <p className="text-sm font-bold text-teal-700">مرحباً بعودتك</p>
-          <h2 className="mt-2 text-3xl font-extrabold text-slate-800">تسجيل الدخول</h2>
-          <p className="mt-2 text-sm leading-7 text-slate-400">
-            أدخل بيانات حسابك للوصول إلى لوحة إدارة المخزون والمشتريات.
-          </p>
+          <p className="text-sm font-bold text-teal-700">{t('مرحباً بعودتك')}</p>
+          <h2 className="mt-2 text-3xl font-extrabold text-slate-800">{t('تسجيل الدخول')}</h2>
+          <p className="mt-2 text-sm leading-7 text-slate-400">{t('أدخل بيانات حسابك للوصول إلى لوحة إدارة المخزون والمشتريات.')}</p>
 
           <form onSubmit={submit} className="mt-8 space-y-5">
             <div>
-              <label className="mb-2 block text-sm font-bold text-slate-700">البريد الإلكتروني</label>
+              <label className="mb-2 block text-sm font-bold text-slate-700">{t('البريد الإلكتروني')}</label>
               <div className="relative">
                 <Mail className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                 <input
@@ -87,7 +82,7 @@ export default function LoginPage() {
               </div>
             </div>
             <div>
-              <label className="mb-2 block text-sm font-bold text-slate-700">كلمة المرور</label>
+              <label className="mb-2 block text-sm font-bold text-slate-700">{t('كلمة المرور')}</label>
               <div className="relative">
                 <LockKeyhole className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                 <input
@@ -108,19 +103,16 @@ export default function LoginPage() {
             {error && <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">{error}</div>}
 
             <button disabled={loading} className="btn-primary flex w-full items-center justify-center gap-2 py-3.5">
-              {loading ? 'جارٍ الدخول...' : 'دخول إلى النظام'} <ArrowLeft size={18} />
+              {loading ? t('جارٍ الدخول...') : t('دخول إلى النظام')} <ArrowLeft size={18} />
             </button>
           </form>
 
           <div className="mt-7 rounded-2xl border border-teal-100 bg-teal-50/70 p-4">
-            <p className="text-xs font-extrabold text-teal-800">تسجيل الدخول بحساب الشركة</p>
-            <p className="mt-2 text-[11px] leading-5 text-teal-700">
-              البيانات بتتأكد من السيرفر مباشرة. لو ظهرت رسالة «تعذر الاتصال بالسيرفر»، شغّل الـAPI من Visual Studio وجرب تاني.
-            </p>
+            <p className="text-xs font-extrabold text-teal-800">{t('تسجيل الدخول بحساب الشركة')}</p>
+            <p className="mt-2 text-[11px] leading-5 text-teal-700">{t('البيانات بتتأكد من السيرفر مباشرة. لو ظهرت رسالة «تعذر الاتصال بالسيرفر»، شغّل الـAPI من Visual Studio وجرب تاني.')}</p>
           </div>
 
-          <p className="mt-7 text-center text-sm text-slate-500">
-            ليس لديك شركة بعد؟ <Link to="/register" className="font-extrabold text-teal-700 hover:underline">سجل شركتك</Link>
+          <p className="mt-7 text-center text-sm text-slate-500">{t('ليس لديك شركة بعد؟')} <Link to="/register" className="font-extrabold text-teal-700 hover:underline">{t('سجل شركتك')}</Link>
           </p>
           <p className="mt-10 text-center text-[11px] text-slate-300">© 2026 SupplyIQ</p>
         </div>

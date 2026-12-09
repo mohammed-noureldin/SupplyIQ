@@ -8,8 +8,9 @@ import StatusBadge from "../components/StatusBadge";
 import { useApp } from "../context/AppContext";
 import { usePurchasing } from "../context/PurchasingContext";
 import { dateShort, getProductName, number } from "../lib/utils";
+import { useT } from "../i18n"
 
-export default function PurchaseRequestsPage() {
+export default function PurchaseRequestsPage() { const t = useT();
   const { tenantData: app, user } = useApp();
   const {
     data,
@@ -94,24 +95,24 @@ export default function PurchaseRequestsPage() {
         items: [...form.items, { productId: next, quantity: 1 }],
       });
   };
-  const save = (submit) => {
-    const r = createPurchaseRequest({ ...form, submit });
+  const save = async (submit) => {
+    const r = await createPurchaseRequest({ ...form, submit });
     if (!r.ok) return setFormError(r.message);
     setOpen(false);
   };
 
-  const send = (id) => {
-    const r = submitRequest(id);
+  const send = async (id) => {
+    const r = await submitRequest(id);
     setError(r.ok ? "" : r.message);
   };
-  const confirmApprove = () => {
-    const r = approveRequest(approving.purchaseRequestId, warehouseId);
+  const confirmApprove = async () => {
+    const r = await approveRequest(approving.purchaseRequestId, warehouseId);
     setError(r.ok ? "" : r.message);
-    setApproving(null);
+    if (r.ok) setApproving(null);
   };
-  const confirmReject = (e) => {
+  const confirmReject = async (e) => {
     e.preventDefault();
-    const r = rejectRequest(rejecting.purchaseRequestId, reason);
+    const r = await rejectRequest(rejecting.purchaseRequestId, reason);
     if (!r.ok) return setError(r.message);
     setError("");
     setRejecting(null);
@@ -120,16 +121,15 @@ export default function PurchaseRequestsPage() {
   return (
     <>
       <PageHeader
-        title="طلبات الشراء"
-        description="إنشاء طلبات الشراء ومتابعة المسودات والموافقات والرفض."
+        title={t('طلبات الشراء')}
+        description={t('إنشاء طلبات الشراء ومتابعة المسودات والموافقات والرفض.')}
         action={
           canCreateRequest && (
             <button
               className="btn-primary flex items-center gap-2"
               onClick={startNew}
             >
-              <Plus size={18} /> طلب شراء جديد
-            </button>
+              <Plus size={18} /> {t('طلب شراء جديد')}</button>
           )
         }
       />
@@ -139,18 +139,18 @@ export default function PurchaseRequestsPage() {
           <SearchBar
             value={query}
             onChange={setQuery}
-            placeholder="ابحث بالمورد أو المنتج أو رقم الطلب..."
+            placeholder={t('ابحث بالمورد أو المنتج أو رقم الطلب...')}
           />
           <select
             className="field max-w-[220px]"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           >
-            <option value="all">كل الحالات</option>
-            <option value="Draft">مسودة</option>
-            <option value="PendingApproval">بانتظار الموافقة</option>
-            <option value="Approved">مقبول</option>
-            <option value="Rejected">مرفوض</option>
+            <option value="all">{t('كل الحالات')}</option>
+            <option value="Draft">{t('مسودة')}</option>
+            <option value="PendingApproval">{t('بانتظار الموافقة')}</option>
+            <option value="Approved">{t('مقبول')}</option>
+            <option value="Rejected">{t('مرفوض')}</option>
           </select>
         </div>
         {error && (
@@ -164,12 +164,12 @@ export default function PurchaseRequestsPage() {
             <thead className="table-head">
               <tr>
                 {[
-                  "رقم الطلب",
-                  "المورد",
-                  "الأصناف",
-                  "تاريخ الإنشاء",
-                  "الحالة",
-                  "الإجراءات",
+                  t('رقم الطلب'),
+                  t('المورد'),
+                  t('الأصناف'),
+                  t('تاريخ الإنشاء'),
+                  t('الحالة'),
+                  t('الإجراءات'),
                 ].map((x) => (
                   <th key={x} className="px-4 py-3">
                     {x}
@@ -222,8 +222,7 @@ export default function PurchaseRequestsPage() {
                               setApproving(r);
                             }}
                           >
-                            <Check size={14} /> موافقة
-                          </button>
+                            <Check size={14} /> {t('موافقة')}</button>
                           <button
                             className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700"
                             onClick={() => {
@@ -231,20 +230,17 @@ export default function PurchaseRequestsPage() {
                               setRejecting(r);
                             }}
                           >
-                            <X size={14} /> رفض
-                          </button>
+                            <X size={14} /> {t('رفض')}</button>
                         </div>
                       ) : r.status === "Draft" && canCreateRequest ? (
                         <button
                           className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700"
                           onClick={() => send(r.purchaseRequestId)}
-                        >
-                          إرسال للموافقة
-                        </button>
+                        >{t('إرسال للموافقة')}</button>
                       ) : (
                         <span className="text-xs text-slate-400">
                           {r.status === "PendingApproval"
-                            ? "بانتظار المدير"
+                            ? t('بانتظار المدير')
                             : "—"}
                         </span>
                       )}
@@ -255,9 +251,7 @@ export default function PurchaseRequestsPage() {
             </tbody>
           </table>
           {!rows.length && (
-            <p className="p-10 text-center text-sm text-slate-400">
-              لا توجد طلبات مطابقة
-            </p>
+            <p className="p-10 text-center text-sm text-slate-400">{t('لا توجد طلبات مطابقة')}</p>
           )}
         </div>
       </div>
@@ -266,8 +260,8 @@ export default function PurchaseRequestsPage() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="إنشاء طلب شراء"
-        subtitle="اختر المورد ثم أصناف الطلب من أسعاره المسجلة."
+        title={t('إنشاء طلب شراء')}
+        subtitle={t('اختر المورد ثم أصناف الطلب من أسعاره المسجلة.')}
       >
         <form
           onSubmit={(e) => {
@@ -276,7 +270,7 @@ export default function PurchaseRequestsPage() {
           }}
           className="space-y-4"
         >
-          <FormField label="المورد" required>
+          <FormField label={t('المورد')} required>
             <select
               className="field"
               value={form.supplierId}
@@ -291,7 +285,7 @@ export default function PurchaseRequestsPage() {
           </FormField>
 
           <div className="space-y-2">
-            <p className="text-sm font-bold text-slate-700">الأصناف</p>
+            <p className="text-sm font-bold text-slate-700">{t('الأصناف')}</p>
             {form.items.map((it, idx) => (
               <div key={idx} className="flex items-center gap-2">
                 <select
@@ -335,13 +329,11 @@ export default function PurchaseRequestsPage() {
                 type="button"
                 className="text-xs font-extrabold text-teal-700 hover:underline"
                 onClick={addItem}
-              >
-                + إضافة صنف
-              </button>
+              >{t('+ إضافة صنف')}</button>
             )}
           </div>
 
-          <FormField label="ملاحظات">
+          <FormField label={t('ملاحظات')}>
             <textarea
               maxLength={300}
               className="field min-h-20"
@@ -351,14 +343,12 @@ export default function PurchaseRequestsPage() {
           </FormField>
           {formError && <p className="text-sm text-rose-600">{formError}</p>}
           <div className="flex gap-2">
-            <button className="btn-primary flex-1">إرسال للموافقة</button>
+            <button className="btn-primary flex-1">{t('إرسال للموافقة')}</button>
             <button
               type="button"
               className="rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-600"
               onClick={() => save(false)}
-            >
-              حفظ كمسودة
-            </button>
+            >{t('حفظ كمسودة')}</button>
           </div>
         </form>
       </Modal>
@@ -367,11 +357,11 @@ export default function PurchaseRequestsPage() {
       <Modal
         open={!!approving}
         onClose={() => setApproving(null)}
-        title={`الموافقة على PR-${approving?.purchaseRequestId}`}
-        subtitle="سيتم إنشاء أمر شراء بأسعار المورد الحالية."
+        title={t('الموافقة على PR-{{p1}}', { p1: approving?.purchaseRequestId })}
+        subtitle={t('سيتم إنشاء أمر شراء بأسعار المورد الحالية.')}
       >
         <div className="space-y-4">
-          <FormField label="مخزن الاستلام" required>
+          <FormField label={t('مخزن الاستلام')} required>
             <select
               className="field"
               value={warehouseId}
@@ -384,9 +374,7 @@ export default function PurchaseRequestsPage() {
               ))}
             </select>
           </FormField>
-          <button className="btn-primary w-full" onClick={confirmApprove}>
-            موافقة وإنشاء أمر الشراء
-          </button>
+          <button className="btn-primary w-full" onClick={confirmApprove}>{t('موافقة وإنشاء أمر الشراء')}</button>
         </div>
       </Modal>
 
@@ -394,10 +382,10 @@ export default function PurchaseRequestsPage() {
       <Modal
         open={!!rejecting}
         onClose={() => setRejecting(null)}
-        title={`رفض الطلب PR-${rejecting?.purchaseRequestId}`}
+        title={t('رفض الطلب PR-{{p1}}', { p1: rejecting?.purchaseRequestId })}
       >
         <form onSubmit={confirmReject} className="space-y-4">
-          <FormField label="سبب الرفض" required>
+          <FormField label={t('سبب الرفض')} required>
             <textarea
               required
               maxLength={300}
@@ -406,7 +394,7 @@ export default function PurchaseRequestsPage() {
               onChange={(e) => setReason(e.target.value)}
             />
           </FormField>
-          <button className="btn-primary w-full">تأكيد الرفض</button>
+          <button className="btn-primary w-full">{t('تأكيد الرفض')}</button>
         </form>
       </Modal>
     </>
