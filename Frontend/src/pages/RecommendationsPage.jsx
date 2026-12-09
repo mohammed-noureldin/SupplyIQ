@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Activity, Check, RefreshCw, Sparkles, X } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Modal from "../components/Modal";
@@ -6,11 +6,19 @@ import FormField from "../components/FormField";
 import StatusBadge from "../components/StatusBadge";
 import { useApp } from "../context/AppContext";
 import { usePurchasing } from "../context/PurchasingContext";
-import { currency, dateShort, getProductName, number } from "../lib/utils";
+import { currency, dateShort, number } from "../lib/utils";
+import { getAllPages } from "../lib/api";
 import { useT } from "../i18n"
 
 export default function RecommendationsPage() { const t = useT();
-  const { tenantData: app, user } = useApp();
+  const { user } = useApp();
+  // المخازن بتيجي من الـAPI (مش من داتا الديمو) عشان أمر الشراء يتسجل على مخزن حقيقي.
+  const [warehouses, setWarehouses] = useState([]);
+  useEffect(() => {
+    getAllPages("/api/warehouses")
+      .then((rows) => setWarehouses(rows.filter((w) => w.isActive)))
+      .catch(() => setWarehouses([]));
+  }, []);
   const {
     data,
     canGenerate,
@@ -148,10 +156,10 @@ export default function RecommendationsPage() { const t = useT();
                   </div>
                   <div>
                     <h3 className="font-extrabold text-slate-800">
-                      {getProductName(app, r.productId)}
+                      {r.productName}
                     </h3>
                     <p className="mt-1 text-xs text-slate-400">
-                      توصية #{r.recommendationId} · {dateShort(r.createdAt)}
+                      {t('توصية')} #{r.recommendationId} · {dateShort(r.createdAt)}
                     </p>
                   </div>
                 </div>
@@ -205,7 +213,7 @@ export default function RecommendationsPage() { const t = useT();
                 <div className="mt-4 flex gap-2">
                   <button
                     onClick={() => {
-                      setWarehouseId(app.warehouses[0]?.id || "");
+                      setWarehouseId(warehouses[0]?.warehouseId || "");
                       setApproving(r);
                     }}
                     className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-teal-700 py-2.5 text-sm font-bold text-white hover:bg-teal-800"
@@ -254,8 +262,8 @@ export default function RecommendationsPage() { const t = useT();
               value={warehouseId}
               onChange={(e) => setWarehouseId(e.target.value)}
             >
-              {app.warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
+              {warehouses.map((w) => (
+                <option key={w.warehouseId} value={w.warehouseId}>
                   {w.name}
                 </option>
               ))}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Edit3, Plus, Power, Truck } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
@@ -7,14 +7,22 @@ import SearchBar from '../components/SearchBar'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { useApp } from '../context/AppContext'
 import { usePurchasing } from '../context/PurchasingContext'
-import { currency, getProductName } from '../lib/utils'
+import { currency } from '../lib/utils'
+import { getAllPages } from '../lib/api'
 import { useT } from "../i18n"
 
 const emptyForm = { name: '', phone: '', email: '' }
 const emptyPrice = { productId: '', unitCost: '', leadTimeDays: 3 }
 
 export default function SuppliersPage() { const t = useT();
-  const { tenantData: app, user } = useApp()
+  const { user } = useApp()
+  // المنتجات بتيجي من الـAPI (مش من داتا الديمو) عشان سعر المورد يتسجل على المنتج الصح.
+  const [products, setProducts] = useState([])
+  useEffect(() => {
+    getAllPages('/api/products')
+      .then(setProducts)
+      .catch(() => setProducts([]))
+  }, [])
   const { data, addSupplier, updateSupplier, setSupplierActive, saveSupplierProduct, supplierStats } = usePurchasing()
 
   const [query, setQuery] = useState('')
@@ -29,7 +37,7 @@ export default function SuppliersPage() { const t = useT();
   const [priceError, setPriceError] = useState('')
 
   const canManageSuppliers = ['Manager', 'PurchasingOfficer'].includes(user?.role)
-  const activeProducts = app.products.filter((p) => p.isActive)
+  const activeProducts = products.filter((p) => p.isActive)
   const priceSupplier = data.suppliers.find((s) => s.supplierId === pricesFor)
 
   const rows = useMemo(() => data.suppliers.filter((s) =>
@@ -53,7 +61,7 @@ export default function SuppliersPage() { const t = useT();
 
   const openPrices = (s) => {
     setPricesFor(s.supplierId)
-    setPriceForm({ ...emptyPrice, productId: activeProducts[0]?.id || '' })
+    setPriceForm({ ...emptyPrice, productId: activeProducts[0]?.productId || '' })
     setPriceError('')
   }
 
@@ -62,7 +70,7 @@ export default function SuppliersPage() { const t = useT();
     const r = await saveSupplierProduct({ supplierId: pricesFor, ...priceForm })
     if (!r.ok) return setPriceError(r.message)
     setPriceError('')
-    setPriceForm({ ...emptyPrice, productId: activeProducts[0]?.id || '' })
+    setPriceForm({ ...emptyPrice, productId: activeProducts[0]?.productId || '' })
   }
 
   return (
@@ -136,7 +144,7 @@ export default function SuppliersPage() { const t = useT();
         <form onSubmit={savePrice} className="space-y-4">
           <FormField label={t('المنتج')}>
             <select className="field" value={priceForm.productId} onChange={(e) => setPriceForm({ ...priceForm, productId: e.target.value })}>
-              {activeProducts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {activeProducts.map((p) => <option key={p.productId} value={p.productId}>{p.name}</option>)}
             </select>
           </FormField>
           <FormField label={t('سعر المورد (UnitCost)')}><input required min="0.01" step="0.01" type="number" className="field" value={priceForm.unitCost} onChange={(e) => setPriceForm({ ...priceForm, unitCost: e.target.value })} /></FormField>
@@ -149,10 +157,10 @@ export default function SuppliersPage() { const t = useT();
           {data.supplierProducts.filter((x) => x.supplierId === pricesFor).map((x) => (
             <div key={x.supplierProductId} className="flex items-center justify-between border-b py-2 text-sm">
               <button type="button" className="text-right hover:underline" onClick={() => setPriceForm({ productId: x.productId, unitCost: x.unitCost, leadTimeDays: x.leadTimeDays })}>
-                {getProductName(app, x.productId)}
+                {x.productName}
               </button>
               <span className="flex items-center gap-3 font-bold">
-                {currency(x.unitCost)} · {x.leadTimeDays} أيام
+                {currency(x.unitCost)} · {t('{{p1}} أيام', { p1: x.leadTimeDays })}
                 <span className="text-[11px] text-slate-400">{t('اضغط على المنتج لتعديل السعر')}</span>
               </span>
             </div>

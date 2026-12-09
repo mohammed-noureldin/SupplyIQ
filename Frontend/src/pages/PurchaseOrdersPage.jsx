@@ -6,20 +6,18 @@ import FormField from "../components/FormField";
 import SearchBar from "../components/SearchBar";
 import StatusBadge from "../components/StatusBadge";
 import ConfirmDialog from "../components/ConfirmDialog";
-import { useApp } from "../context/AppContext";
 import { usePurchasing } from "../context/PurchasingContext";
-import { currency, dateShort, getProductName, number } from "../lib/utils";
+import { currency, dateShort, number } from "../lib/utils";
 import { useT } from "../i18n"
 
 export default function PurchaseOrdersPage() { const t = useT();
-  const { tenantData: app } = useApp();
   const { data, canReceive, canCancelOrder, receiveOrder, cancelOrder } =
     usePurchasing();
 
   const supplierName = (id) =>
     data.suppliers.find((s) => s.supplierId === id)?.name || "—";
-  const warehouseName = (id) =>
-    app.warehouses.find((w) => w.id === id)?.name || "—";
+  // اسم المخزن جاي من الـAPI نفسه (order.warehouseName) بدل داتا الديمو.
+  const warehouseName = (order) => order?.warehouseName || "—";
   const itemsOf = (id) =>
     data.purchaseOrderItems.filter((i) => i.purchaseOrderId === id);
 
@@ -37,7 +35,7 @@ export default function PurchaseOrdersPage() { const t = useT();
         `PO-${o.purchaseOrderId}`,
         supplierName(o.supplierId),
         ...itemsOf(o.purchaseOrderId).map((i) =>
-          getProductName(app, i.productId),
+          i.productName,
         ),
       ]
         .join(" ")
@@ -143,7 +141,7 @@ export default function PurchaseOrdersPage() { const t = useT();
                     <td className="px-4 py-4 text-slate-600">
                       {items.slice(0, 2).map((i) => (
                         <div key={i.purchaseOrderItemId}>
-                          {getProductName(app, i.productId)} ×{" "}
+                          {i.productName} ×{" "}
                           <b>{number(i.orderedQty)}</b>
                         </div>
                       ))}
@@ -165,7 +163,7 @@ export default function PurchaseOrdersPage() { const t = useT();
                       )}
                     </td>
                     <td className="px-4 py-4 text-slate-500">
-                      {warehouseName(o.warehouseId)}
+                      {warehouseName(o)}
                     </td>
                     <td className="px-4 py-4 text-slate-500">
                       {dateShort(o.expectedDeliveryDate)}
@@ -216,7 +214,7 @@ export default function PurchaseOrdersPage() { const t = useT();
         open={!!receiving}
         onClose={() => setReceiving(null)}
         title={t('استلام أمر الشراء PO-{{p1}}', { p1: receiving?.purchaseOrderId })}
-        subtitle={t('سيتم زيادة رصيد مخزن: {{p1}}. الكمية التالفة لا تدخل المخزون.', { p1: warehouseName(receiving?.warehouseId) })}
+        subtitle={t('سيتم زيادة رصيد مخزن: {{p1}}. الكمية التالفة لا تدخل المخزون.', { p1: warehouseName(receiving) })}
       >
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-3">
@@ -232,7 +230,7 @@ export default function PurchaseOrdersPage() { const t = useT();
                     className="rounded-xl bg-slate-50 p-3"
                   >
                     <p className="font-bold">
-                      {getProductName(app, i.productId)}
+                      {i.productName}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
                       المطلوب {i.orderedQty} · المستلم سابقاً {i.receivedQty} ·

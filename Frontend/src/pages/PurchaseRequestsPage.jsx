@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import Modal from "../components/Modal";
@@ -7,11 +7,19 @@ import SearchBar from "../components/SearchBar";
 import StatusBadge from "../components/StatusBadge";
 import { useApp } from "../context/AppContext";
 import { usePurchasing } from "../context/PurchasingContext";
-import { dateShort, getProductName, number } from "../lib/utils";
+import { dateShort, number } from "../lib/utils";
+import { getAllPages } from "../lib/api";
 import { useT } from "../i18n"
 
 export default function PurchaseRequestsPage() { const t = useT();
-  const { tenantData: app, user } = useApp();
+  const { user } = useApp();
+  // المخازن بتيجي من الـAPI (مش من داتا الديمو) عشان أمر الشراء يتسجل على مخزن حقيقي.
+  const [warehouses, setWarehouses] = useState([]);
+  useEffect(() => {
+    getAllPages("/api/warehouses")
+      .then((rows) => setWarehouses(rows.filter((w) => w.isActive)))
+      .catch(() => setWarehouses([]));
+  }, []);
   const {
     data,
     canCreateRequest,
@@ -27,6 +35,10 @@ export default function PurchaseRequestsPage() { const t = useT();
   const itemsOf = (id) =>
     data.purchaseRequestItems.filter((i) => i.purchaseRequestId === id);
   const activeSuppliers = data.suppliers.filter((s) => s.isActive);
+  // اسم المنتج جاي من الـAPI نفسه (i.productName)، مش من داتا الديمو.
+  const productLabel = (productId) =>
+    data.supplierProducts.find((x) => x.productId === Number(productId))
+      ?.productName || "—";
   const pricedProducts = (sid) =>
     data.supplierProducts
       .filter((x) => x.supplierId === Number(sid))
@@ -51,7 +63,7 @@ export default function PurchaseRequestsPage() { const t = useT();
         `PR-${r.purchaseRequestId}`,
         supplierName(r.supplierId),
         ...itemsOf(r.purchaseRequestId).map((i) =>
-          getProductName(app, i.productId),
+          i.productName,
         ),
       ]
         .join(" ")
@@ -191,7 +203,7 @@ export default function PurchaseRequestsPage() { const t = useT();
                     <td className="px-4 py-4 text-slate-600">
                       {items.slice(0, 2).map((i) => (
                         <div key={i.purchaseRequestItemId}>
-                          {getProductName(app, i.productId)} ×{" "}
+                          {i.productName} ×{" "}
                           <b>{number(i.quantity)}</b>
                         </div>
                       ))}
@@ -218,7 +230,7 @@ export default function PurchaseRequestsPage() { const t = useT();
                           <button
                             className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs font-bold text-emerald-700"
                             onClick={() => {
-                              setWarehouseId(app.warehouses[0]?.id || "");
+                              setWarehouseId(warehouses[0]?.warehouseId || "");
                               setApproving(r);
                             }}
                           >
@@ -301,7 +313,7 @@ export default function PurchaseRequestsPage() { const t = useT();
                     )
                     .map((p) => (
                       <option key={p} value={p}>
-                        {getProductName(app, p)}
+                        {productLabel(p)}
                       </option>
                     ))}
                 </select>
@@ -367,8 +379,8 @@ export default function PurchaseRequestsPage() { const t = useT();
               value={warehouseId}
               onChange={(e) => setWarehouseId(e.target.value)}
             >
-              {app.warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
+              {warehouses.map((w) => (
+                <option key={w.warehouseId} value={w.warehouseId}>
                   {w.name}
                 </option>
               ))}
