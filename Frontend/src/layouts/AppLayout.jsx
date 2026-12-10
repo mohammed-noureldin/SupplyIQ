@@ -12,7 +12,7 @@ const nav = [
   { to: '/warehouses', label: 'المخازن', icon: Warehouse },
   { to: '/stock', label: 'أرصدة المخزون', icon: Boxes },
   { to: '/suppliers', label: 'الموردون', icon: Truck },
-  { to: '/purchase-requests', label: 'طلبات الشراء', icon: ClipboardList },
+  { to: '/purchase-requests', label: 'طلبات الشراء', icon: ClipboardList, roles: ['Manager', 'PurchasingOfficer'] },
   { to: '/purchase-orders', label: 'أوامر الشراء والاستلام', icon: ShoppingCart },
   { to: '/recommendations', label: 'التوصيات', icon: Activity },
   { to: '/reports', label: 'التقارير', icon: FileText },
@@ -26,7 +26,11 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const current = nav.find(x => x.to === location.pathname)
-  const items = nav.filter(x => !x.manager || user?.role === 'Manager')
+  const items = nav.filter(x => {
+    if (x.manager && user?.role !== 'Manager') return false
+    if (x.roles && !x.roles.includes(user?.role)) return false
+    return true
+  })
 
   const side = (
     <>
