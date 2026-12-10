@@ -248,6 +248,17 @@ public class RecommendationService : IRecommendationService
         var supplierPerformance =
             BuildSupplierPerformance(purchaseOrders);
 
+        // Quantities already ordered and awaiting delivery (Sent or PartiallyReceived POs).
+        var onOrderByProduct = purchaseOrders
+            .Where(po =>
+                po.Status == PurchaseOrderStatus.Sent
+                || po.Status == PurchaseOrderStatus.PartiallyReceived)
+            .SelectMany(po => po.Items)
+            .GroupBy(item => item.ProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(item => Math.Max(0, item.OrderedQty - item.ReceivedQty)));
+
         // Existing OPEN recommendations.
         // The database also enforces one OPEN recommendation per product.
         var existingOpenIds = await _dbContext.Set<Recommendation>()
@@ -279,6 +290,11 @@ public class RecommendationService : IRecommendationService
             var currentStock =
                 stockTotals.GetValueOrDefault(product.ProductId, 0);
 
+            var onOrderQty =
+                onOrderByProduct.GetValueOrDefault(product.ProductId, 0);
+
+            var effectiveStock = currentStock + onOrderQty;
+
             var usedQuantity =
                 usageTotals.GetValueOrDefault(product.ProductId, 0);
 
@@ -286,6 +302,10 @@ public class RecommendationService : IRecommendationService
 
             var daysUntilStockout = avgDailyUsage > 0
                 ? currentStock / avgDailyUsage
+                : 0m;
+
+            var effectiveDaysUntilStockout = avgDailyUsage > 0
+                ? effectiveStock / avgDailyUsage
                 : 0m;
 
             // Compare supplier offers.
@@ -311,14 +331,26 @@ public class RecommendationService : IRecommendationService
 
             var best = rankedOffers[0];
 
-            // Reorder rules.
-            var lowStock = currentStock <= product.MinStockLevel;
+            // Reorder rules (count stock already on open purchase orders).
+            var lowStock = effectiveStock <= product.MinStockLevel;
 
             var nearStockout =
                 avgDailyUsage > 0
-                && daysUntilStockout < best.Offer.LeadTimeDays;
+                && effectiveDaysUntilStockout < best.Offer.LeadTimeDays;
 
             if (!lowStock && !nearStockout)
+            {
+                continue;
+            }
+
+            // Suggested quantity:
+            // MinStockLevel + daily usage * (LeadTime + 7 days) - effective stock.
+            var rawQuantity = decimal.Ceiling(
+                product.MinStockLevel
+                + avgDailyUsage * (best.Offer.LeadTimeDays + 7)
+                - effectiveStock);
+
+            if (rawQuantity <= 0)
             {
                 continue;
             }
@@ -330,21 +362,18 @@ public class RecommendationService : IRecommendationService
                 continue;
             }
 
-            // Suggested quantity:
-            // MinStockLevel + daily usage * (LeadTime + 7 days) - current stock.
-            var rawQuantity = decimal.Ceiling(
-                product.MinStockLevel
-                + avgDailyUsage * (best.Offer.LeadTimeDays + 7)
-                - currentStock);
-
             var suggestedQuantity = (int)Math.Clamp(
                 rawQuantity,
                 1m,
                 int.MaxValue);
 
+            var onOrderNote = onOrderQty > 0
+                ? $" (قيد التوريد {onOrderQty}، الإجمالي المتاح {effectiveStock})"
+                : string.Empty;
+
             var reason = nearStockout
-                ? $"الرصيد {currentStock} يكفي {daysUntilStockout:0.0} يوماً فقط، أقل من مدة التوريد ({best.Offer.LeadTimeDays} أيام)"
-                : $"الرصيد {currentStock} أقل من أو يساوي حد إعادة الطلب ({product.MinStockLevel})";
+                ? $"الرصيد {currentStock}{onOrderNote} يكفي {effectiveDaysUntilStockout:0.0} يوماً فقط، أقل من مدة التوريد ({best.Offer.LeadTimeDays} أيام)"
+                : $"الرصيد {currentStock}{onOrderNote} أقل من أو يساوي حد إعادة الطلب ({product.MinStockLevel})";
 
             if (reason.Length > 300)
             {
