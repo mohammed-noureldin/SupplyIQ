@@ -26,15 +26,11 @@ export default function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const current = nav.find(x => x.to === location.pathname)
-<<<<<<< HEAD
-  const items = nav.filter(x => (!x.manager || user?.role === 'Manager') && (!x.roles || x.roles.includes(user?.role)))
-=======
   const items = nav.filter(x => {
     if (x.manager && user?.role !== 'Manager') return false
     if (x.roles && !x.roles.includes(user?.role)) return false
     return true
   })
->>>>>>> origin/main
 
   const side = (
     <>
