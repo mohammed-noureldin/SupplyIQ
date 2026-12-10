@@ -235,7 +235,8 @@ public class SupplierService : ISupplierService
             .AsNoTracking()
             .AnyAsync(
                 s => s.SupplierId != supplierId &&
-                     s.Name.ToLower() == normalizedName,
+                     (s.Name.ToLower() == normalizedName ||
+                      (s.NameEn != null && s.NameEn.ToLower() == normalizedName)),
                 ct);
 
         if (duplicateExists)
@@ -245,7 +246,14 @@ public class SupplierService : ISupplierService
                 409);
         }
 
-        supplier.Name = name;
+        if (_language.IsEnglish && !string.IsNullOrEmpty(supplier.NameEn))
+        {
+            supplier.NameEn = name;
+        }
+        else
+        {
+            supplier.Name = name;
+        }
 
         supplier.Phone = ServiceHelpers.NormalizeOptionalText(
             dto.Phone);

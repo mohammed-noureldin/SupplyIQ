@@ -31,6 +31,7 @@ export default function SuppliersPage() { const t = useT();
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState('')
+  const [modalError, setModalError] = useState('')
   const [deactivating, setDeactivating] = useState(null)
   const [pricesFor, setPricesFor] = useState(null) // supplierId
   const [priceForm, setPriceForm] = useState(emptyPrice)
@@ -48,14 +49,15 @@ export default function SuppliersPage() { const t = useT();
   const start = (s) => {
     setEditing(s || null)
     setForm(s ? { name: s.name, phone: s.phone || '', email: s.email || '' } : emptyForm)
-    setError('')
+    setModalError('')
     setOpen(true)
   }
 
   const save = async (e) => {
     e.preventDefault()
     const r = editing ? await updateSupplier(editing.supplierId, form) : await addSupplier(form)
-    if (!r.ok) return setError(r.message)
+    if (!r.ok) return setModalError(r.message)
+    setModalError('')
     setOpen(false)
   }
 
@@ -67,6 +69,7 @@ export default function SuppliersPage() { const t = useT();
 
   const savePrice = async (e) => {
     e.preventDefault()
+    if (!activeProducts.length || !priceForm.productId) return
     const r = await saveSupplierProduct({ supplierId: pricesFor, ...priceForm })
     if (!r.ok) return setPriceError(r.message)
     setPriceError('')
@@ -117,7 +120,7 @@ export default function SuppliersPage() { const t = useT();
               </div>
 
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
-                <span className="text-xs text-slate-500">{pricesCount} منتج مرتبط</span>
+                <span className="text-xs text-slate-500">{t('{{p1}} منتج مرتبط', { p1: pricesCount })}</span>
                 {canManageSuppliers && <button className="text-xs font-extrabold text-teal-700 hover:underline" onClick={() => openPrices(s)}>{t('إدارة أسعار المنتجات ←')}</button>}
               </div>
             </div>
@@ -134,7 +137,7 @@ export default function SuppliersPage() { const t = useT();
             <FormField label={t('رقم الهاتف')}><input className="field" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></FormField>
             <FormField label={t('البريد الإلكتروني')}><input type="email" className="field" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></FormField>
           </div>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
+          {modalError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{modalError}</p>}
           <button className="btn-primary">{t('حفظ المورد')}</button>
         </form>
       </Modal>
@@ -149,8 +152,13 @@ export default function SuppliersPage() { const t = useT();
           </FormField>
           <FormField label={t('سعر المورد (UnitCost)')}><input required min="0.01" step="0.01" type="number" className="field" value={priceForm.unitCost} onChange={(e) => setPriceForm({ ...priceForm, unitCost: e.target.value })} /></FormField>
           <FormField label={t('مدة التوريد بالأيام')}><input required min="0" type="number" className="field" value={priceForm.leadTimeDays} onChange={(e) => setPriceForm({ ...priceForm, leadTimeDays: e.target.value })} /></FormField>
+          {activeProducts.length === 0 && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              {t('لا توجد منتجات نشطة لربطها بالمورد. أضف منتجاً نشطاً أولاً.')}
+            </p>
+          )}
           {priceError && <p className="text-sm text-rose-600">{priceError}</p>}
-          <button className="btn-primary">{t('حفظ السعر')}</button>
+          <button disabled={activeProducts.length === 0} className="btn-primary disabled:cursor-not-allowed disabled:opacity-50">{t('حفظ السعر')}</button>
         </form>
         <div className="mt-6 border-t pt-4">
           <h4 className="mb-3 font-bold">{t('المنتجات المسجلة للمورد')}</h4>

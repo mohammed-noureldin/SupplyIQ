@@ -66,7 +66,7 @@ export default function ProductsPage() { const t = useT();
 
   const startAdd = () => {
     setEditing(null)
-    setForm({ ...emptyForm, categoryId: categories[0] ? String(categories[0].categoryId) : '' })
+    setForm({ ...emptyForm, unit: t('قطعة'), categoryId: categories[0] ? String(categories[0].categoryId) : '' })
     setFormError('')
     setOpen(true)
   }
@@ -165,7 +165,7 @@ export default function ProductsPage() { const t = useT();
             <option value="all">{t('كل التصنيفات')}</option>
             {categories.map(c => <option key={c.categoryId} value={c.categoryId}>{c.name}</option>)}
           </select>
-          <span className="self-center text-xs text-slate-400">{rows.length} منتج</span>
+          <span className="self-center text-xs text-slate-400">{t('{{p1}} منتج', { p1: rows.length })}</span>
         </div>
 
         {loading ? (

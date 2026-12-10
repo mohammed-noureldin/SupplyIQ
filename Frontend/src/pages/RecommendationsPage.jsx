@@ -32,6 +32,7 @@ export default function RecommendationsPage() { const t = useT();
   const [showAll, setShowAll] = useState(false);
   const [approving, setApproving] = useState(null);
   const [warehouseId, setWarehouseId] = useState("");
+  const [approveError, setApproveError] = useState("");
 
   const supplierName = (id) =>
     data.suppliers.find((s) => s.supplierId === id)?.name || t('غير محدد');
@@ -71,13 +72,12 @@ export default function RecommendationsPage() { const t = useT();
   };
 
   const confirmApprove = async () => {
+    if (!warehouseId) return setApproveError(t('اختر مخزن الاستلام أولاً.'));
     const r = await approveRecommendation(approving.recommendationId, warehouseId);
-    setNotice(
-      r.ok
-        ? { text: t('تم اعتماد التوصية وإنشاء طلب شراء وأمر شراء'), error: false }
-        : { text: r.message, error: true },
-    );
-    if (r.ok) setApproving(null);
+    if (!r.ok) return setApproveError(r.message);
+    setApproveError("");
+    setNotice({ text: t('تم اعتماد التوصية وإنشاء طلب شراء وأمر شراء'), error: false });
+    setApproving(null);
   };
 
   const dismiss = async (id) => {
@@ -213,6 +213,7 @@ export default function RecommendationsPage() { const t = useT();
                 <div className="mt-4 flex gap-2">
                   <button
                     onClick={() => {
+                      setApproveError("");
                       setWarehouseId(warehouses[0]?.warehouseId || "");
                       setApproving(r);
                     }}
@@ -228,7 +229,7 @@ export default function RecommendationsPage() { const t = useT();
               )}
               {r.status === "Approved" && pr && (
                 <p className="mt-4 text-xs font-bold text-teal-700">
-                  تم تحويلها إلى طلب الشراء PR-{pr.purchaseRequestId}
+                  {t('تم تحويلها إلى طلب الشراء PR-{{p1}}', { p1: pr.purchaseRequestId })}
                 </p>
               )}
             </div>
@@ -269,7 +270,13 @@ export default function RecommendationsPage() { const t = useT();
               ))}
             </select>
           </FormField>
-          <button className="btn-primary w-full" onClick={confirmApprove}>{t('اعتماد وإنشاء الطلب والأمر')}</button>
+          {warehouses.length === 0 && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              {t('لا توجد مخازن نشطة للاستلام. أضف أو فعّل مخزناً أولاً.')}
+            </p>
+          )}
+          {approveError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{approveError}</p>}
+          <button disabled={warehouses.length === 0} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" onClick={confirmApprove}>{t('اعتماد وإنشاء الطلب والأمر')}</button>
         </div>
       </Modal>
     </>

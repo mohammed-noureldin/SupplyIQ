@@ -64,6 +64,16 @@ export default function PurchaseOrdersPage() { const t = useT();
 
   const submit = async (e) => {
     e.preventDefault();
+    const parsed = lines.map((l) => ({
+      receivedQty: Number(l.receivedQty || 0),
+      damagedQty: Number(l.damagedQty || 0),
+    }));
+    if (!parsed.some((l) => l.receivedQty > 0)) {
+      return setRecvError(t('أدخل كمية مستلمة أكبر من صفر لصنف واحد على الأقل.'));
+    }
+    if (parsed.some((l) => l.receivedQty < 0 || l.damagedQty < 0 || l.damagedQty > l.receivedQty)) {
+      return setRecvError(t('الكمية التالفة يجب أن تكون بين 0 والكمية المستلمة لكل صنف.'));
+    }
     const r = await receiveOrder(receiving.purchaseOrderId, { notes, lines });
     if (!r.ok) return setRecvError(r.message);
     setError("");
@@ -147,7 +157,7 @@ export default function PurchaseOrdersPage() { const t = useT();
                       ))}
                       {items.length > 2 && (
                         <span className="text-xs text-slate-400">
-                          +{items.length - 2} أصناف أخرى
+                          {t('+{{p1}} أصناف أخرى', { p1: items.length - 2 })}
                         </span>
                       )}
                     </td>
@@ -158,7 +168,7 @@ export default function PurchaseOrdersPage() { const t = useT();
                       / {number(ordered)}
                       {damaged > 0 && (
                         <p className="text-xs text-rose-600">
-                          تالف: {number(damaged)}
+                          {t('تالف: {{p1}}', { p1: number(damaged) })}
                         </p>
                       )}
                     </td>
@@ -233,8 +243,7 @@ export default function PurchaseOrdersPage() { const t = useT();
                       {i.productName}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      المطلوب {i.orderedQty} · المستلم سابقاً {i.receivedQty} ·
-                      المتبقي {remaining}
+                      {t('المطلوب {{p1}} · المستلم سابقاً {{p2}} · المتبقي {{p3}}', { p1: i.orderedQty, p2: i.receivedQty, p3: remaining })}
                     </p>
                     {remaining > 0 ? (
                       <div className="mt-2 grid grid-cols-2 gap-3">
@@ -257,6 +266,7 @@ export default function PurchaseOrdersPage() { const t = useT();
                             className="field"
                             type="number"
                             min="0"
+                            max={Number(line?.receivedQty || 0)}
                             value={line?.damagedQty ?? ""}
                             onChange={(e) =>
                               setLine(i.purchaseOrderItemId, {

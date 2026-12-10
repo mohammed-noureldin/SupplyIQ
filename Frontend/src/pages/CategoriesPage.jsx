@@ -136,7 +136,7 @@ export default function CategoriesPage() { const t = useT();
               </div>
               <p className="mt-1 min-h-6 text-sm text-slate-400">{c.description || t('بدون وصف')}</p>
               <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                {productCounts[c.categoryId] || 0} منتج
+                {t('{{p1}} منتج', { p1: productCounts[c.categoryId] || 0 })}
               </div>
             </div>
           ))}

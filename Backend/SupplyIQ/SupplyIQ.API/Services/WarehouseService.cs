@@ -184,7 +184,11 @@ public class WarehouseService : IWarehouseService
         var nameLower = name.ToLower();
         var duplicateExists = await _dbContext.Warehouses
             .AsNoTracking()
-            .AnyAsync(w => w.WarehouseId != warehouseId && w.Name.ToLower() == nameLower, ct);
+            .AnyAsync(w =>
+                w.WarehouseId != warehouseId &&
+                (w.Name.ToLower() == nameLower ||
+                 (w.NameEn != null && w.NameEn.ToLower() == nameLower)),
+                ct);
 
         if (duplicateExists)
         {
@@ -193,8 +197,25 @@ public class WarehouseService : IWarehouseService
                 statusCode: 409);
         }
 
-        warehouse.Name = name;
-        warehouse.Location = ServiceHelpers.NormalizeOptionalText(dto.Location);
+        if (_language.IsEnglish && !string.IsNullOrEmpty(warehouse.NameEn))
+        {
+            warehouse.NameEn = name;
+        }
+        else
+        {
+            warehouse.Name = name;
+        }
+
+        var location = ServiceHelpers.NormalizeOptionalText(dto.Location);
+        if (_language.IsEnglish && !string.IsNullOrEmpty(warehouse.LocationEn))
+        {
+            warehouse.LocationEn = location;
+        }
+        else
+        {
+            warehouse.Location = location;
+        }
+
         if (dto.IsActive.HasValue)
         {
             warehouse.IsActive = dto.IsActive.Value;
@@ -310,7 +331,9 @@ public class WarehouseService : IWarehouseService
     {
         WarehouseId = warehouse.WarehouseId,
         Name = NameLocalizer.Resolve(warehouse.Name, warehouse.NameEn, english),
-        Location = NameLocalizer.Resolve(warehouse.Location, warehouse.LocationEn, english),
+        Location = string.IsNullOrWhiteSpace(warehouse.Location) && string.IsNullOrWhiteSpace(warehouse.LocationEn)
+            ? null
+            : NameLocalizer.Resolve(warehouse.Location, warehouse.LocationEn, english),
         IsActive = warehouse.IsActive,
         CreatedAt = warehouse.CreatedAt
     };
