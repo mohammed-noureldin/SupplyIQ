@@ -178,7 +178,11 @@ public class CategoryService : ICategoryService
         var nameLower = name.ToLower();
         var duplicateExists = await _dbContext.Categories
             .AsNoTracking()
-            .AnyAsync(c => c.CategoryId != categoryId && c.Name.ToLower() == nameLower, ct);
+            .AnyAsync(c =>
+                c.CategoryId != categoryId &&
+                (c.Name.ToLower() == nameLower ||
+                 (c.NameEn != null && c.NameEn.ToLower() == nameLower)),
+                ct);
 
         if (duplicateExists)
         {
@@ -187,8 +191,25 @@ public class CategoryService : ICategoryService
                 statusCode: 409);
         }
 
-        category.Name = name;
-        category.Description = ServiceHelpers.NormalizeOptionalText(dto.Description);
+        if (_language.IsEnglish && !string.IsNullOrEmpty(category.NameEn))
+        {
+            category.NameEn = name;
+        }
+        else
+        {
+            category.Name = name;
+        }
+
+        var description = ServiceHelpers.NormalizeOptionalText(dto.Description);
+        if (_language.IsEnglish && !string.IsNullOrEmpty(category.DescriptionEn))
+        {
+            category.DescriptionEn = description;
+        }
+        else
+        {
+            category.Description = description;
+        }
+
         if (dto.IsActive.HasValue)
         {
             category.IsActive = dto.IsActive.Value;
@@ -273,7 +294,9 @@ public class CategoryService : ICategoryService
     {
         CategoryId = category.CategoryId,
         Name = NameLocalizer.Resolve(category.Name, category.NameEn, english),
-        Description = NameLocalizer.Resolve(category.Description, category.DescriptionEn, english),
+        Description = string.IsNullOrWhiteSpace(category.Description) && string.IsNullOrWhiteSpace(category.DescriptionEn)
+            ? null
+            : NameLocalizer.Resolve(category.Description, category.DescriptionEn, english),
         IsActive = category.IsActive,
         CreatedAt = category.CreatedAt
     };

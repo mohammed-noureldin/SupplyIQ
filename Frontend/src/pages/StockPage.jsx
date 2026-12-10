@@ -65,6 +65,9 @@ export default function StockPage() { const t = useT();
   // في المودال بنعرض النشط بس: الباك إند بيرفض حركة على منتج أو مخزن متوقف (400)
   const activeProducts = useMemo(() => products.filter(p => p.isActive), [products])
   const activeWarehouses = useMemo(() => warehouses.filter(w => w.isActive), [warehouses])
+  const missingCatalog = activeProducts.length === 0 || activeWarehouses.length === 0
+  const transferNeedsTwoWarehouses = form.type === 'TRANSFER' && activeWarehouses.length < 2
+  const movementBlocked = missingCatalog || transferNeedsTwoWarehouses
 
   const startMovement = () => {
     setForm({
@@ -79,6 +82,7 @@ export default function StockPage() { const t = useT();
 
   const save = async (e) => {
     e.preventDefault()
+    if (movementBlocked) return
     setSaving(true)
     setFormError('')
     const quantity = Number(form.quantity)
@@ -141,7 +145,7 @@ export default function StockPage() { const t = useT();
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <SearchBar value={query} onChange={setQuery} placeholder={t('ابحث عن منتج...')} />
           <span className="text-xs text-slate-400">
-            {tab === 'balances' ? balanceRows.length : tab === 'movements' ? movementRows.length : lowStockRows.length} سجل
+            {t('{{p1}} سجل', { p1: tab === 'balances' ? balanceRows.length : tab === 'movements' ? movementRows.length : lowStockRows.length })}
           </span>
         </div>
 
@@ -258,9 +262,19 @@ export default function StockPage() { const t = useT();
           <FormField label={t('ملاحظات')}>
             <textarea maxLength={200} className="field min-h-20" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
           </FormField>
+          {missingCatalog && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              {t('أضف منتجاً نشطاً ومخزناً نشطاً أولاً لتسجيل حركة مخزون.')}
+            </p>
+          )}
+          {!missingCatalog && transferNeedsTwoWarehouses && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              {t('التحويل بين المخازن يتطلب وجود مخزنين نشطين على الأقل.')}
+            </p>
+          )}
           {formError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{formError}</p>}
           <div className="flex gap-2">
-            <button disabled={saving} className="btn-primary">{saving ? t('جارٍ التنفيذ...') : t('تنفيذ الحركة')}</button>
+            <button disabled={saving || movementBlocked} className="btn-primary disabled:cursor-not-allowed disabled:opacity-50">{saving ? t('جارٍ التنفيذ...') : t('تنفيذ الحركة')}</button>
             <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>{t('إلغاء')}</button>
           </div>
         </form>

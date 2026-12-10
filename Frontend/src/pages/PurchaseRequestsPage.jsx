@@ -54,8 +54,13 @@ export default function PurchaseRequestsPage() { const t = useT();
 
   const [approving, setApproving] = useState(null);
   const [warehouseId, setWarehouseId] = useState("");
+  const [approveError, setApproveError] = useState("");
   const [rejecting, setRejecting] = useState(null);
   const [reason, setReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
+
+  const availableProducts = pricedProducts(form.supplierId);
+  const cannotCreatePr = activeSuppliers.length === 0 || availableProducts.length === 0;
 
   const rows = data.purchaseRequests
     .filter((r) => {
@@ -108,6 +113,7 @@ export default function PurchaseRequestsPage() { const t = useT();
       });
   };
   const save = async (submit) => {
+    if (cannotCreatePr) return;
     const r = await createPurchaseRequest({ ...form, submit });
     if (!r.ok) return setFormError(r.message);
     setOpen(false);
@@ -118,14 +124,18 @@ export default function PurchaseRequestsPage() { const t = useT();
     setError(r.ok ? "" : r.message);
   };
   const confirmApprove = async () => {
+    if (!warehouseId) return setApproveError(t('اختر مخزن الاستلام أولاً.'));
     const r = await approveRequest(approving.purchaseRequestId, warehouseId);
-    setError(r.ok ? "" : r.message);
-    if (r.ok) setApproving(null);
+    if (!r.ok) return setApproveError(r.message);
+    setApproveError("");
+    setError("");
+    setApproving(null);
   };
   const confirmReject = async (e) => {
     e.preventDefault();
     const r = await rejectRequest(rejecting.purchaseRequestId, reason);
-    if (!r.ok) return setError(r.message);
+    if (!r.ok) return setRejectError(r.message);
+    setRejectError("");
     setError("");
     setRejecting(null);
   };
@@ -209,7 +219,7 @@ export default function PurchaseRequestsPage() { const t = useT();
                       ))}
                       {items.length > 2 && (
                         <span className="text-xs text-slate-400">
-                          +{items.length - 2} أصناف أخرى
+                          {t('+{{p1}} أصناف أخرى', { p1: items.length - 2 })}
                         </span>
                       )}
                     </td>
@@ -230,6 +240,7 @@ export default function PurchaseRequestsPage() { const t = useT();
                           <button
                             className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-2 text-xs font-bold text-emerald-700"
                             onClick={() => {
+                              setApproveError("");
                               setWarehouseId(warehouses[0]?.warehouseId || "");
                               setApproving(r);
                             }}
@@ -238,6 +249,7 @@ export default function PurchaseRequestsPage() { const t = useT();
                           <button
                             className="flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700"
                             onClick={() => {
+                              setRejectError("");
                               setReason("");
                               setRejecting(r);
                             }}
@@ -353,12 +365,22 @@ export default function PurchaseRequestsPage() { const t = useT();
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </FormField>
+          {activeSuppliers.length === 0 ? (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              {t('لا يوجد موردون نشطون. أضف مورداً نشطاً أولاً.')}
+            </p>
+          ) : availableProducts.length === 0 ? (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              {t('هذا المورد ليس له منتجات مسعرة بعد. أضف أسعار المنتجات من صفحة الموردين أولاً.')}
+            </p>
+          ) : null}
           {formError && <p className="text-sm text-rose-600">{formError}</p>}
           <div className="flex gap-2">
-            <button className="btn-primary flex-1">{t('إرسال للموافقة')}</button>
+            <button disabled={cannotCreatePr} className="btn-primary flex-1 disabled:cursor-not-allowed disabled:opacity-50">{t('إرسال للموافقة')}</button>
             <button
               type="button"
-              className="rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-600"
+              disabled={cannotCreatePr}
+              className="rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
               onClick={() => save(false)}
             >{t('حفظ كمسودة')}</button>
           </div>
@@ -386,7 +408,13 @@ export default function PurchaseRequestsPage() { const t = useT();
               ))}
             </select>
           </FormField>
-          <button className="btn-primary w-full" onClick={confirmApprove}>{t('موافقة وإنشاء أمر الشراء')}</button>
+          {warehouses.length === 0 && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+              {t('لا توجد مخازن نشطة للاستلام. أضف أو فعّل مخزناً أولاً.')}
+            </p>
+          )}
+          {approveError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{approveError}</p>}
+          <button disabled={warehouses.length === 0} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50" onClick={confirmApprove}>{t('موافقة وإنشاء أمر الشراء')}</button>
         </div>
       </Modal>
 
@@ -406,6 +434,7 @@ export default function PurchaseRequestsPage() { const t = useT();
               onChange={(e) => setReason(e.target.value)}
             />
           </FormField>
+          {rejectError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{rejectError}</p>}
           <button className="btn-primary w-full">{t('تأكيد الرفض')}</button>
         </form>
       </Modal>

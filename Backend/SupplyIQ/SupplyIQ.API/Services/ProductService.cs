@@ -204,9 +204,25 @@ public class ProductService : IProductService
         product.CategoryId = dto.CategoryId;
         product.Code = input.Code;
         product.Barcode = input.Barcode;
-        product.Name = input.Name;
+        if (_language.IsEnglish && !string.IsNullOrEmpty(product.NameEn))
+        {
+            product.NameEn = input.Name;
+        }
+        else
+        {
+            product.Name = input.Name;
+        }
+
         product.Description = input.Description;
-        product.Unit = input.Unit;
+        if (_language.IsEnglish && !string.IsNullOrEmpty(product.UnitEn))
+        {
+            product.UnitEn = input.Unit;
+        }
+        else
+        {
+            product.Unit = input.Unit;
+        }
+
         product.Price = dto.Price;
         product.MinStockLevel = dto.MinStockLevel;
 
