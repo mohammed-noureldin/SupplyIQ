@@ -115,4 +115,5 @@ export default function LoginPage() { const t = useT();
       </div>
     </div>
   )
-                                    }
+}
+    
