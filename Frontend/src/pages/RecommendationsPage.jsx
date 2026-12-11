@@ -247,8 +247,6 @@ export default function RecommendationsPage() { const t = useT();
         </div>
       )}
 
-      <div className="mt-5 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-xs leading-7 text-blue-900">
-        <b>{t('ملاحظة حول طريقة الحساب:')}</b> {t('متوسط الاستهلاك اليومي = مجموع حركات OUT خلال آخر 30 يوماً ÷ 30، وحركات TRANSFER لا تدخل في الحساب. الأيام حتى النفاد = إجمالي الرصيد ÷ الاستهلاك اليومي. تقييم المورد يجمع السعر والالتزام بالمواعيد والتالف. هذه قواعد قابلة للشرح والضبط وليست نموذج ذكاء اصطناعي.')}</div>
 
       <Modal
         open={!!approving}
