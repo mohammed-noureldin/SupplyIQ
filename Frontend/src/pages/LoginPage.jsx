@@ -107,10 +107,6 @@ export default function LoginPage() { const t = useT();
             </button>
           </form>
 
-          <div className="mt-7 rounded-2xl border border-teal-100 bg-teal-50/70 p-4">
-            <p className="text-xs font-extrabold text-teal-800">{t('تسجيل الدخول بحساب الشركة')}</p>
-            <p className="mt-2 text-[11px] leading-5 text-teal-700">{t('البيانات بتتأكد من السيرفر مباشرة. لو ظهرت رسالة «تعذر الاتصال بالسيرفر»، شغّل الـAPI من Visual Studio وجرب تاني.')}</p>
-          </div>
 
           <p className="mt-7 text-center text-sm text-slate-500">{t('ليس لديك شركة بعد؟')} <Link to="/register" className="font-extrabold text-teal-700 hover:underline">{t('سجل شركتك')}</Link>
           </p>
@@ -119,4 +115,4 @@ export default function LoginPage() { const t = useT();
       </div>
     </div>
   )
-}
+                                    }
