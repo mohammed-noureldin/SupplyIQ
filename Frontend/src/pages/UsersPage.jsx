@@ -143,8 +143,6 @@ export default function UsersPage() { const t = useT();
         )}
       </div>
 
-      <div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-xs leading-6 text-amber-900">
-        <b>{t('ملاحظة:')}</b> {t('الـAPI بيسمح بإنشاء مستخدم وإيقافه/تفعيله بس. تعديل بيانات مستخدم موجود أو حذفه مش متاح في الـendpoints الحالية، وكذلك إنشاء حساب مدير جديد — المدير بيتعمل وقت تسجيل الشركة.')}</div>
 
       <Modal open={open} onClose={() => setOpen(false)} title={t('إضافة مستخدم')}>
         <form onSubmit={save} className="space-y-4">
@@ -170,4 +168,4 @@ export default function UsersPage() { const t = useT();
       </Modal>
     </>
   )
-}
+                                    }
