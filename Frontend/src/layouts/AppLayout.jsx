@@ -112,7 +112,6 @@ export default function AppLayout() {
           </div>
         </header>
         <div className="mx-auto max-w-[1600px] p-4 md:p-8"><Outlet /></div>
-        <footer className="px-8 pb-6 text-center text-[11px] text-slate-400">{t('SupplyIQ · نظام إدارة المخزون والمشتريات · DEPI Full Stack .NET')}</footer>
       </main>
     </div>
   )
