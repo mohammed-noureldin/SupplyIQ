@@ -38,7 +38,7 @@ export default function AppLayout() {
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-400 text-slate-950"><Boxes size={24} /></div>
         <div>
           <div className="text-xl font-extrabold tracking-tight text-white">Supply<span className="text-teal-300">IQ</span></div>
-          <div className="text-[10px] text-slate-400">INVENTORY INTELLIGENCE</div>
+          <div className="text-[10px] text-slate-400">INVENTORY MANAGEMENT</div>
         </div>
       </div>
       <div className="px-4 py-5">
